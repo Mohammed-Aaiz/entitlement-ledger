@@ -338,15 +338,20 @@ select:focus {
   mask-image: linear-gradient(transparent, black 12%, black 74%, transparent);
 }
 
-@media (min-width: 640px) and (prefers-reduced-motion: no-preference) {
-  .ledger-waves {
-    animation: ledger-waves-enter 900ms var(--ease-smooth) backwards;
-  }
+.ledger-wave-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  mask-image: linear-gradient(black 76%, transparent);
+}
 
-  @keyframes ledger-waves-enter {
-    from { opacity: 0; transform: translateY(8px) scale(1.025); }
-    to { opacity: 0.64; transform: none; }
-  }
+.ledger-wave-canvas[data-ready='true'] {
+  visibility: visible;
+}
+
+.ledger-wave-backdrop:has(.ledger-wave-canvas[data-ready='true']) .ledger-waves {
+  visibility: hidden;
 }
 
 @keyframes drawer-in {

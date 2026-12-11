@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { AIStatus, VerificationResult } from '../api/types';
 import waveArtwork from '../assets/ledger-waves.webp';
+
+const FloatingLines = lazy(() => import('../components/react-bits/FloatingLines'));
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -64,8 +66,9 @@ export default function Home() {
 
   return (
     <div className="relative isolate flex min-h-[82vh] flex-col items-center justify-center px-6 pb-24 pt-10">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(48rem,100svh)] overflow-hidden">
+      <div aria-hidden="true" className="ledger-wave-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(48rem,100svh)] overflow-hidden">
         <img src={waveArtwork} alt="" decoding="async" className="ledger-waves h-full w-full object-cover" />
+        <Suspense fallback={null}><FloatingLines /></Suspense>
       </div>
       <div className="pointer-events-none mx-auto w-full max-w-5xl text-center">
         {/* Brand eyebrow */}
