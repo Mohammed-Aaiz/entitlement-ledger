@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { AIStatus, VerificationResult } from '../api/types';
+import waveArtwork from '../assets/ledger-waves.webp';
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -62,8 +63,11 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="relative flex min-h-[82vh] flex-col items-center justify-center px-6 pb-24 pt-10">
-      <div className="pointer-events-none mx-auto w-full max-w-3xl text-center">
+    <div className="relative isolate flex min-h-[82vh] flex-col items-center justify-center px-6 pb-24 pt-10">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(48rem,100svh)] overflow-hidden">
+        <img src={waveArtwork} alt="" decoding="async" className="ledger-waves h-full w-full object-cover" />
+      </div>
+      <div className="pointer-events-none mx-auto w-full max-w-5xl text-center">
         {/* Brand eyebrow */}
         <div
           className="crossfade-enter mb-6 inline-flex items-center gap-2 rounded-full border border-black/[0.07] bg-white/70 px-3 py-1 shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_4px_16px_-8px_rgba(0,0,0,0.15)] backdrop-blur-xl"
@@ -76,11 +80,11 @@ export default function Home() {
         </div>
 
         <h1
-          className="crossfade-enter text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-stone-900 sm:text-6xl lg:text-[5.25rem]"
+          className="crossfade-enter text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-stone-900 sm:text-5xl md:text-6xl lg:text-[5.25rem]"
           style={{ animationDelay: reducedMotion ? '0ms' : '140ms' }}
         >
-          ENTITLEMENT
-          <span className="relative whitespace-nowrap">
+          <span className="block sm:inline">ENTITLEMENT</span>
+          <span className="relative inline-block whitespace-nowrap">
             LEDGER
             <span
               aria-hidden="true"

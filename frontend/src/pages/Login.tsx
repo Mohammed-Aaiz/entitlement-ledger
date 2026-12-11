@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import FloatingLines from '../components/react-bits/FloatingLinesLazy';
 
 function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'h-12 w-12 rounded-2xl text-lg' : 'h-10 w-10 rounded-xl text-sm';
@@ -49,30 +48,10 @@ export default function Login() {
     'w-full rounded-lg border border-black/[0.09] bg-white/80 px-3.5 py-2.5 text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-purple-500/50 focus:outline-none';
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
-      {/* ── Ambient backdrop ── */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0">
-        <div className="absolute -left-32 -top-40 h-96 w-96 rounded-full bg-fuchsia-500/[0.07] blur-3xl" />
-        <div className="absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-violet-500/[0.09] blur-3xl" />
-        <div className="absolute left-1/2 top-1/2 h-[36rem] w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/[0.04] blur-3xl" />
-      </div>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 h-56 opacity-70">
-        <FloatingLines
-          enabledWaves={['bottom']}
-          lineCount={5}
-          lineDistance={7}
-          bendRadius={8}
-          bendStrength={-1}
-          interactive={false}
-          parallax={false}
-          animationSpeed={0.8}
-          linesGradient={['#c084fc', '#a78bfa', '#e945f5']}
-        />
-      </div>
-
+    <div className="workspace-backdrop relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
       <div className="relative z-10 w-full max-w-[400px]">
         {/* Card */}
-        <div className="rounded-2xl border border-black/[0.06] bg-white/80 p-7 shadow-[0_24px_60px_-24px_rgba(16,16,20,0.25)] backdrop-blur-2xl sm:p-8">
+        <div className="rounded-2xl border border-black/[0.06] bg-white/95 p-7 shadow-[0_24px_60px_-24px_rgba(16,16,20,0.25)] sm:p-8">
           {/* Brand */}
           <div className="mb-7 text-center">
             <BrandMark size="lg" />

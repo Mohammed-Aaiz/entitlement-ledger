@@ -9,7 +9,6 @@ import { api } from './api/client';
 import type { AIStatus, Decision } from './api/types';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
-import FloatingLines from './components/react-bits/FloatingLinesLazy';
 import Home from './pages/Home';
 import DecisionDetail from './pages/DecisionDetail';
 import AuditTrail from './pages/AuditTrail';
@@ -116,12 +115,12 @@ function AIStatusBadge() {
   if (!status) return null;
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/50 backdrop-blur-md px-2.5 py-1 text-[11px] shadow-sm">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/90 px-2.5 py-1 text-[11px] shadow-sm">
       <span className={`h-1.5 w-1.5 rounded-full ${status.available ? 'bg-emerald-500' : 'bg-amber-500'}`} />
       {status.available ? (
         <span className="text-stone-600">
           <span className="font-medium text-stone-800">{status.provider}</span>
-          {' · '}{status.model || 'connected'}
+          <span className="hidden sm:inline lg:hidden xl:inline">{' · '}{status.model || 'connected'}</span>
         </span>
       ) : (
         <span className="text-stone-500">Seeded demo data</span>
@@ -175,7 +174,7 @@ function GlobalSearch() {
   }, []);
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1 lg:flex-none">
       <GoSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-stone-400" />
       <input
         ref={inputRef}
@@ -185,9 +184,9 @@ function GlobalSearch() {
         onFocus={() => setOpen(true)}
         placeholder="Jump to decision…"
         aria-label="Search decisions"
-        className="w-48 rounded-full border border-[var(--border)] bg-white/60 pl-8 pr-10 py-1.5 text-[12px] text-stone-800 placeholder:text-stone-400 shadow-sm focus:border-purple-400/50 focus:outline-none sm:w-64 btn-smooth"
+        className="w-full rounded-full border border-[var(--border)] bg-white/95 py-1.5 pl-8 pr-3 text-[12px] text-stone-800 placeholder:text-stone-400 shadow-sm focus:border-purple-400/50 focus:outline-none sm:pr-10 lg:w-48 xl:w-64 btn-smooth"
       />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-[var(--border)] bg-white/50 px-1.5 py-0.5 text-[9px] text-stone-500">⌘K</kbd>
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--border)] bg-white/50 px-1.5 py-0.5 text-[9px] text-stone-500 sm:block">⌘K</kbd>
 
       {open && results.length > 0 && (
         <div className="absolute left-0 top-full z-50 mt-2 w-full rounded-xl border border-[var(--border)] bg-white/90 backdrop-blur-xl py-1 shadow-xl crossfade-enter">
@@ -254,7 +253,7 @@ function NavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     <>
       {visible && (
         <div
-          className={`fixed inset-0 z-40 bg-white/10 backdrop-blur-[2px] transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
+          className={`fixed inset-0 z-40 bg-stone-900/10 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
           onClick={onClose}
           aria-hidden="true"
         />
@@ -268,7 +267,7 @@ function NavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
           role="dialog"
           aria-label="Navigation"
         >
-          <div className="overflow-hidden rounded-2xl border border-white/20 bg-white/80 p-2 shadow-2xl backdrop-blur-2xl">
+          <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/40 bg-white/95 p-2 shadow-2xl">
             <nav className="space-y-1">
               {NAV_SECTIONS.map((section) => (
                 <div key={section.title} className="mb-2">
@@ -345,52 +344,27 @@ function AppShell() {
   if (!user) return null;
 
   return (
-    <div className="relative min-h-screen w-full font-sans text-stone-800 selection:bg-purple-200">
-      
-      {/* ── Global Background ── */}
-      <div 
-        className="fixed inset-0 z-0 transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none"
-        style={{
-          filter: isHome ? 'blur(0px)' : 'blur(10px) brightness(1.05) saturate(0.8)',
-          opacity: isHome ? 1 : 0.8,
-          transform: isHome ? 'scale(1)' : 'scale(1.02)'
-        }}
-      >
-        <div className="absolute inset-0 z-0">
-          <FloatingLines
-            enabledWaves={['top', 'middle', 'bottom']}
-            lineCount={8}
-            lineDistance={8}
-            bendRadius={8}
-            bendStrength={-2}
-            interactive={true}
-            parallax={true}
-            animationSpeed={1}
-            linesGradient={['#e945f5', '#6f6f6f', '#6a6a6a']}
-          />
-        </div>
-      </div>
-
+    <div className="workspace-backdrop relative min-h-screen w-full font-sans text-stone-800 selection:bg-purple-200">
       <div className="relative z-10 flex min-h-screen flex-col">
         {/* ── Navigation Drawer ── */}
         <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
         {/* ── Top Bar ── */}
-        <header className="sticky top-4 z-30 px-6 lg:px-8 mt-2 mb-4 pointer-events-none">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between">
+        <header className="pointer-events-none sticky top-2 z-30 mt-2 mb-4 px-3 sm:px-6 lg:top-4 lg:px-8">
+          <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
             
             {/* Left: Search & AI Status */}
-            <div className="flex items-center gap-3 pointer-events-auto">
+            <div className="pointer-events-auto col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-2 lg:col-span-1 lg:row-start-1 lg:gap-3">
               <GlobalSearch />
               <AIStatusBadge />
             </div>
 
             {/* Center: The new central title widget */}
-            <div className="absolute left-1/2 -translate-x-1/2 pointer-events-auto">
+            <div className="pointer-events-auto col-start-1 row-start-1 justify-self-start lg:col-start-2">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(!drawerOpen)}
-                className="group flex items-center gap-3 rounded-full border border-white/20 bg-white/70 px-4 py-2 shadow-sm backdrop-blur-xl transition-all hover:bg-white/90 hover:shadow-md"
+                className="group flex items-center gap-2 rounded-full border border-white/40 bg-white/95 px-3 py-2 shadow-sm transition-shadow hover:shadow-md sm:gap-3 sm:px-4"
                 aria-label="Toggle navigation"
                 aria-expanded={drawerOpen}
               >
@@ -399,15 +373,15 @@ function AppShell() {
                   <path className="hamburger-line" d="M3 9h12" />
                   <path className="hamburger-line" d="M3 13h12" />
                 </svg>
-                <span className="text-[13px] font-bold tracking-wide text-stone-800">
+                <span className="text-[11px] font-bold tracking-wide text-stone-800 sm:text-[13px]">
                   ENTITLEMENTLEDGER
                 </span>
               </button>
             </div>
 
             {/* Right: User Menu */}
-            <div className="flex items-center gap-3 pointer-events-auto">
-              <div className="flex items-center gap-2.5 rounded-full border border-white/20 bg-white/70 py-1 pl-1 pr-3 shadow-sm backdrop-blur-xl">
+            <div className="pointer-events-auto col-start-2 row-start-1 justify-self-end lg:col-start-3">
+              <div className="flex items-center gap-2 rounded-full border border-white/40 bg-white/95 py-1 pl-1 pr-2 shadow-sm sm:gap-2.5 sm:pr-3">
                 <span
                   aria-hidden="true"
                   className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-violet-600 text-[10px] font-bold text-white shadow-sm"
@@ -415,7 +389,7 @@ function AppShell() {
                   {(user.display_name || user.email || '?').slice(0, 2).toUpperCase()}
                 </span>
                 <span className="hidden text-[11px] font-medium text-stone-700 sm:block">{user.display_name}</span>
-                <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-stone-500">
+                <span className="hidden rounded-md bg-stone-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-stone-500 sm:inline">
                   {user.role}
                 </span>
                 <div className="mx-0.5 h-3 w-px bg-stone-300" />

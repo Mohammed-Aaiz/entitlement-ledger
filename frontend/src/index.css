@@ -36,7 +36,7 @@
 
   html,
   body {
-    /* Decorative full-bleed layers (3D canvas, glow halos) intentionally exceed
+    /* Decorative full-bleed layers intentionally exceed
        the viewport; clip horizontally without creating a scroll container. */
     overflow-x: clip;
   }
@@ -325,6 +325,28 @@ select:focus {
 
 .crossfade-enter {
   animation: crossfade-in 400ms var(--ease-smooth) both;
+}
+
+.workspace-backdrop {
+  background-image:
+    radial-gradient(ellipse 42rem 26rem at 95% 0%, #f4edfc, transparent),
+    radial-gradient(ellipse 36rem 24rem at 0% 18rem, #fcf1fa, transparent);
+}
+
+.ledger-waves {
+  opacity: 0.64;
+  mask-image: linear-gradient(transparent, black 12%, black 74%, transparent);
+}
+
+@media (min-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .ledger-waves {
+    animation: ledger-waves-enter 900ms var(--ease-smooth) backwards;
+  }
+
+  @keyframes ledger-waves-enter {
+    from { opacity: 0; transform: translateY(8px) scale(1.025); }
+    to { opacity: 0.64; transform: none; }
+  }
 }
 
 @keyframes drawer-in {
