@@ -118,6 +118,15 @@ def generate_defense_packet_pdf(defense_packet: dict, audit_trail: list[dict] = 
     elements.append(Paragraph("2. FINANCIAL BREAKDOWN", styles['SectionHeader']))
     breakdown = defense_packet.get("financial_breakdown", {})
     line_items = decision.get("line_items", [])
+    from calculations import decision_uses_paise
+
+    paise = decision_uses_paise(decision.get("model_output") or {})
+
+    def money(amount):
+        if not paise:
+            return f"{amount:,}"
+        whole, fraction = divmod(abs(amount), 100)
+        return f"{'-' if amount < 0 else ''}{whole:,}.{fraction:02d}"
 
     fin_data = [["Item", "Type", "Amount (INR)", "Policy Clause"]]
     for item in line_items:
@@ -125,18 +134,18 @@ def generate_defense_packet_pdf(defense_packet: dict, audit_trail: list[dict] = 
             fin_data.append([
                 item.get("label", ""),
                 item.get("type", ""),
-                f"₹{item.get('amount', 0):,}",
+                money(item.get("amount", 0)),
                 item.get("policy_clause_id", ""),
             ])
     fin_data.append(["", "", "", ""])
     fin_data.append([
-        "Gross Amount", "", f"₹{breakdown.get('gross_amount', 0):,}", ""
+        "Gross Amount", "", money(breakdown.get("gross_amount", 0)), ""
     ])
     fin_data.append([
-        "Total Deductions", "", f"₹{breakdown.get('total_deductions', 0):,}", ""
+        "Total Deductions", "", money(breakdown.get("total_deductions", 0)), ""
     ])
     fin_data.append([
-        "Final Amount", "", f"₹{breakdown.get('final_amount', 0):,}", ""
+        "Final Amount", "", money(breakdown.get("final_amount", 0)), ""
     ])
 
     fin_table = Table(fin_data, colWidths=[160, 70, 110, 120])
@@ -158,8 +167,8 @@ def generate_defense_packet_pdf(defense_packet: dict, audit_trail: list[dict] = 
         valid_status = "✓ VALID" if validation.get("valid") else "✗ INVALID"
         elements.append(Paragraph(
             f"Calculation Validation: <b>{valid_status}</b> "
-            f"(expected: ₹{validation.get('expected_final', 0):,}, "
-            f"calculated: ₹{validation.get('calculated_final', 0):,})",
+            f"(expected INR {money(validation.get('expected_final', 0))}, "
+            f"calculated INR {money(validation.get('calculated_final', 0))})",
             styles['BodySmall'],
         ))
         elements.append(Spacer(1, 8))

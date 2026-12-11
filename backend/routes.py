@@ -4,14 +4,15 @@ All data is read/written via SQLite (aiosqlite). In-memory lists are eliminated.
 Every query is scoped to the authenticated user's tenant_id for multi-tenant isolation.
 Seed data is loaded only in dev/test mode (SEED_DATA=true).
 """
+import hashlib
 import json
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 
 from auth import CurrentUser, get_current_user, require_role
 from database import get_db, log_audit, DB_PATH
@@ -21,9 +22,10 @@ from models import (
 )
 import hash_chain
 from hash_chain import verify_chain, verify_chain_by_links, compute_decision_hash
-from calculations import validate_calculation, build_line_items, calculate_final_amount
+from calculations import build_calculation_trace, validate_calculation, build_line_items, calculate_final_amount, decision_uses_paise, evidence_amount_paise
 from ai.pipeline import compute_analysis_fingerprint
 from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +47,7 @@ class RejectionRequest(BaseModel):
 
 class EvidenceInput(BaseModel):
     source_type: str
-    raw_content: str
+    raw_content: str = Field(max_length=6000)
 
 
 class PaginatedResponse(BaseModel):
@@ -60,12 +62,14 @@ class AnalyzeDecisionRequest(BaseModel):
     """Request to analyze and create a new financial decision."""
     entity_type: str = "seller"
     entity_id: str
-    gross_amount: int
-    evidence_items: list[EvidenceInput]
+    gross_amount: int = Field(strict=True)
+    evidence_items: list[EvidenceInput] = Field(max_length=8)
+    analysis_mode: Literal["manual", "groq"] = "manual"
+    currency_unit: Literal["paise", "rupees"] | None = None
     has_sla_breach: bool = False
-    sla_penalty_amount: int = 0
+    sla_penalty_amount: int = Field(default=0, strict=True)
     has_returns: bool = False
-    return_reserve_amount: int = 0
+    return_reserve_amount: int = Field(default=0, strict=True)
     approver_id: str = ""
 
 
@@ -863,6 +867,11 @@ async def get_seller_decisions(entity_id: str, user: CurrentUser = Depends(get_c
 
         total_gross = sum(d["gross_amount"] for d in seller_decisions)
         total_final = sum(d["final_amount"] for d in seller_decisions)
+        gross_paise = final_paise = 0
+        for decision in seller_decisions:
+            scale = 1 if decision_uses_paise(decision["model_output"]) else 100
+            gross_paise += decision["gross_amount"] * scale
+            final_paise += decision["final_amount"] * scale
 
         results = []
         for d in seller_decisions:
@@ -898,6 +907,7 @@ async def get_seller_decisions(entity_id: str, user: CurrentUser = Depends(get_c
             "total_gross_entitlement": total_gross,
             "total_final_amount": total_final,
             "total_adjustments": total_gross - total_final,
+            "totals_paise": {"gross": gross_paise, "final": final_paise, "adjustments": gross_paise - final_paise},
             "decisions": results,
         }
     finally:
@@ -1263,7 +1273,7 @@ async def reject_decision(
         d["status"] = "REJECTED"
         d["approver_id"] = request.approver_id
         d["approved_at"] = now
-        d["rejection_reason"] = request.reason
+        d["model_output"]["rejection_reason"] = request.reason
         d["decision_hash"] = compute_decision_hash(d, d["prev_decision_hash"])
 
         await db.execute(
@@ -1292,193 +1302,189 @@ async def reject_decision(
 async def analyze_decision(
     req: AnalyzeDecisionRequest,
     user: CurrentUser = Depends(get_current_user),
+    idempotency_key: str | None = Header(default=None, max_length=128),
 ):
-    """Create a new financial decision from user-provided evidence.
+    """Create an evidence-linked draft using Groq or operator-entered adjustments."""
+    from ai.pipeline import run_pipeline
 
-    Flow: Evidence ingestion → Deterministic extraction → Policy matching →
-    Deterministic calculation → Decision → Hash chain → Audit trail
-    """
-    if req.gross_amount <= 0:
-        raise HTTPException(400, "gross_amount must be positive")
+    entity_id = req.entity_id.strip()
+    if not entity_id or len(entity_id) > 128:
+        raise HTTPException(400, "Enter an entity ID of 1 to 128 characters.")
+    if not 0 < req.gross_amount <= 9_007_199_254_740_991:
+        raise HTTPException(400, "Gross must be a positive, safe integer amount.")
     if not req.evidence_items:
-        raise HTTPException(400, "At least one evidence item is required")
+        raise HTTPException(400, "Add at least one evidence record.")
+    if any(not item.raw_content.strip() or not item.source_type.strip() or len(item.source_type) > 64
+           for item in req.evidence_items):
+        raise HTTPException(400, "Every evidence record needs a source type and content.")
+    if min(req.sla_penalty_amount, req.return_reserve_amount) < 0:
+        raise HTTPException(400, "Deductions cannot be negative.")
+    use_groq = req.analysis_mode == "groq"
+    if use_groq and (req.has_sla_breach or req.has_returns or req.sla_penalty_amount or req.return_reserve_amount):
+        raise HTTPException(400, "Choose manual analysis to enter deduction amounts.")
+    if use_groq and req.currency_unit == "rupees":
+        raise HTTPException(400, "Groq analysis accepts amounts in integer paise.")
+
+    request_hash = hashlib.sha256(req.model_dump_json().encode()).hexdigest()
+    unique_id = (
+        uuid.uuid5(uuid.NAMESPACE_URL, json.dumps(["decision_analysis", user.tenant_id, idempotency_key])).hex
+        if idempotency_key else uuid.uuid4().hex
+    )
+    decision_id = f"dec_{unique_id}"
+
+    async def existing_draft(db):
+        if not idempotency_key:
+            return None
+        cursor = await db.execute("SELECT * FROM decisions WHERE decision_id = ? AND tenant_id = ?",
+                                  (decision_id, user.tenant_id))
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        existing = _row_to_decision(row)
+        if existing["model_output"].get("draft_request_hash") != request_hash:
+            raise HTTPException(409, "This request key was already used for another draft.")
+        return _draft_response(existing)
+
+    now = datetime.now(timezone.utc).isoformat()
+    evidence = []
+    for item in req.evidence_items:
+        try:
+            content = json.loads(item.raw_content)
+        except json.JSONDecodeError:
+            content = item.raw_content
+        if not isinstance(content, dict):
+            content = {"document_text": item.raw_content}
+        if use_groq and item.source_type.strip() == "order" and any(key in content for key in ("amount_paise", "amount_rupees", "amount")):
+            if evidence_amount_paise(content, "amount") != req.gross_amount:
+                raise HTTPException(400, "The order amount must match gross. Use amount_rupees for decimal rupees or amount_paise for integer paise.")
+        evidence.append({
+            "evidence_id": f"ev_user_{uuid.uuid4().hex}",
+            "source_type": item.source_type.strip(),
+            "original_content": item.raw_content,
+            "raw_content": json.dumps(content, ensure_ascii=False),
+            "extracted_facts": [
+                {"fact": f"{key}: {value}", "confidence": 1.0}
+                for key, value in content.items() if value is not None
+            ],
+        })
+    evidence_ids = [item["evidence_id"] for item in evidence]
 
     db = await get_db()
     try:
-        # 1. Create evidence records
-        evidence_ids = []
-        for i, item in enumerate(req.evidence_items):
-            ev_id = f"ev_user_{uuid.uuid4().hex[:8]}_{i}"
-            extracted_facts = []
-            try:
-                content = json.loads(item.raw_content)
-                if isinstance(content, dict):
-                    for key, val in content.items():
-                        if val is not None:
-                            extracted_facts.append({"fact": f"{key}: {val}", "confidence": 1.0})
-            except (json.JSONDecodeError, TypeError):
-                extracted_facts.append({"fact": item.raw_content[:200], "confidence": 0.5})
-
-            await db.execute(
-                "INSERT INTO evidence (evidence_id, tenant_id, source_type, raw_content, extracted_facts, linked_decision_ids, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (ev_id, user.tenant_id, item.source_type, item.raw_content,
-                 json.dumps(extracted_facts), "[]", datetime.now(timezone.utc).isoformat()),
-            )
-            evidence_ids.append(ev_id)
-
-        # 2. Build line items
-        evidence_ids_map = {"platform_fee": evidence_ids}
-        if req.has_sla_breach and req.sla_penalty_amount > 0:
-            evidence_ids_map["sla_penalty"] = evidence_ids
-        if req.has_returns and req.return_reserve_amount > 0:
-            evidence_ids_map["return_reserve"] = evidence_ids
-
-        line_items = build_line_items(
-            gross_amount=req.gross_amount,
-            has_sla_breach=req.has_sla_breach,
-            sla_penalty_amount=req.sla_penalty_amount,
-            has_returns=req.has_returns,
-            return_reserve_amount=req.return_reserve_amount,
-            evidence_ids=evidence_ids_map,
+        existing = await existing_draft(db)
+        if existing is not None:
+            return existing
+        cursor = await db.execute(
+            "SELECT policy_id, version, clause_text, effective_date FROM policies "
+            "WHERE policy_id IN ('platform_1_1', 'sla_4_2', 'returns_3_1') ORDER BY policy_id"
         )
-        final_amount = calculate_final_amount(req.gross_amount, line_items)
+        policies = [dict(row) for row in await cursor.fetchall()]
+    finally:
+        await db.close()
+    if "platform_1_1" not in {policy["policy_id"] for policy in policies}:
+        raise HTTPException(503, "The platform fee policy is unavailable.")
 
-        # 3. Get previous hash for chain — the TRUE tail is the decision
-        # whose hash is not referenced as any other decision's
-        # prev_decision_hash (created_at ordering ties are unreliable).
+    if use_groq:
+        try:
+            outcome = await run_in_threadpool(
+                run_pipeline, scenario_id="user_analysis", evidence_records=evidence,
+                policy_records=policies, tenant_id=user.tenant_id,
+                transaction={"entity_id": entity_id, "entity_type": req.entity_type, "gross_amount": req.gross_amount},
+            )
+        except Exception as exc:
+            logger.warning("Groq analysis failed: %s", type(exc).__name__)
+            raise HTTPException(503, "Groq could not complete this draft. Retry or select Manual review.") from exc
+        decision = outcome["decision"]
+        decision.pop("pipeline_stages", None)
+    else:
+        items = build_line_items(
+            req.gross_amount, req.has_sla_breach, req.sla_penalty_amount,
+            req.has_returns, req.return_reserve_amount,
+            evidence_ids={key: evidence_ids for key in ("platform_fee", "sla_penalty", "return_reserve")},
+        )
+        if sum(item.amount for item in items) > req.gross_amount:
+            raise HTTPException(400, "Deductions and the platform fee must not exceed gross.")
+        final = calculate_final_amount(req.gross_amount, items)
+        policy_ids = [item.policy_clause_id for item in items]
+        claims = [{"type": item.label.lower().replace(" ", "_"), "evidence_ids": item.evidence_ids,
+                   "policy_clause_id": item.policy_clause_id} for item in items if item.type == "deduction"]
+        decision = {
+            "decision_id": decision_id, "entity_type": req.entity_type,
+            "entity_id": entity_id, "gross_amount": req.gross_amount, "final_amount": final,
+            "line_items": [item.model_dump() for item in items], "policy_version_id": ",".join(policy_ids),
+            "approver_id": "", "approved_at": None, "created_at": now, "status": "REVIEW_REQUIRED",
+            "model_output": {
+                "source": "user_analysis", "claims": claims,
+                **({"currency_unit": req.currency_unit} if req.currency_unit else {}),
+                "reasoning_summary": "Operator-entered adjustments pending review.",
+                "calculation_trace": build_calculation_trace(req.gross_amount, items, final),
+                "policy_snapshot": [policy for policy in policies if policy["policy_id"] in policy_ids],
+                "extracted_facts_count": sum(len(item["extracted_facts"]) for item in evidence),
+            },
+        }
+
+    db = await get_db()
+    try:
+        await db.execute("BEGIN")
+        await db.execute("UPDATE tenants SET name = name WHERE tenant_id = ?", (user.tenant_id,))
+        existing = await existing_draft(db)
+        if existing is not None:
+            return existing
         cursor = await db.execute(
             "SELECT d.decision_hash FROM decisions d "
             "WHERE d.tenant_id = ? AND d.decision_id != 'dec_005_tampered' "
-            "AND NOT EXISTS ("
-            "  SELECT 1 FROM decisions o "
-            "  WHERE o.tenant_id = d.tenant_id "
-            "    AND o.prev_decision_hash = d.decision_hash "
-            "    AND o.decision_id != 'dec_005_tampered'"
-            ") "
-            "ORDER BY d.created_at DESC, d.decision_hash DESC LIMIT 1",
-            (user.tenant_id,),
+            "AND NOT EXISTS (SELECT 1 FROM decisions o WHERE o.tenant_id = d.tenant_id "
+            "AND o.prev_decision_hash = d.decision_hash AND o.decision_id != 'dec_005_tampered') "
+            "ORDER BY d.created_at DESC, d.decision_hash DESC LIMIT 1", (user.tenant_id,),
         )
-        prev_row = await cursor.fetchone()
-        prev_hash = prev_row["decision_hash"] if prev_row else "genesis"
-
-        # 4. Create decision
-        decision_id = f"dec_{uuid.uuid4().hex[:8]}"
-        now = datetime.now(timezone.utc).isoformat()
-        approver_id = req.approver_id or user.user_id
-
-        applicable_policies = ["platform_1_1"]
-        if req.has_sla_breach:
-            applicable_policies.append("sla_4_2")
-        if req.has_returns:
-            applicable_policies.append("returns_3_1")
-
-        # Build immutable policy snapshot for historical reproducibility
-        policy_snapshot = []
-        for pid in applicable_policies:
-            cursor_p = await db.execute("SELECT * FROM policies WHERE policy_id = ?", (pid,))
-            p_row = await cursor_p.fetchone()
-            if p_row:
-                policy_snapshot.append({
-                    "policy_id": p_row["policy_id"],
-                    "version": p_row["version"],
-                    "clause_text": p_row["clause_text"],
-                    "effective_date": p_row["effective_date"],
-                })
-
-        claims = []
-        if req.has_sla_breach:
-            claims.append({"type": "sla_breach", "evidence_ids": evidence_ids, "policy_clause_id": "sla_4_2"})
-        if req.has_returns:
-            claims.append({"type": "return_processed", "evidence_ids": evidence_ids, "policy_clause_id": "returns_3_1"})
-
-        decision_data = {
-            "decision_id": decision_id,
-            "entity_type": req.entity_type,
-            "entity_id": req.entity_id,
-            "gross_amount": req.gross_amount,
-            "line_items": [item.model_dump() for item in line_items],
-            "final_amount": final_amount,
-            "policy_version_id": ",".join(applicable_policies),
-            "approver_id": approver_id,
-            "approved_at": now,
-            "model_output": {
-                "source": "user_analysis",
-                "claims": claims,
-                "classification": "clear" if claims else "no_issues",
-                "confidence": 1.0,
-                "reasoning_summary": f"User analysis: {len(evidence_ids)} evidence records, {len(claims)} claims.",
-                "extracted_facts_count": sum(
-                    len(json.loads(e["extracted_facts"])) for e in []
-                ),
-                "policy_snapshot": policy_snapshot,
-            },
-            "prev_decision_hash": prev_hash,
-            "decision_hash": "",
-            "created_at": now,
-            "status": "REVIEW_REQUIRED",
-        }
-        decision_data["decision_hash"] = compute_decision_hash(decision_data, prev_hash)
-
+        tail = await cursor.fetchone()
+        decision["decision_id"] = decision_id
+        decision["prev_decision_hash"] = tail["decision_hash"] if tail else "genesis"
+        decision["model_output"].update(evidence_ids=evidence_ids, analysis_mode=req.analysis_mode,
+                                        draft_request_hash=request_hash)
+        decision["decision_hash"] = compute_decision_hash(decision, decision["prev_decision_hash"])
+        for item in evidence:
+            await db.execute(
+                "INSERT INTO evidence (evidence_id, tenant_id, source_type, raw_content, extracted_facts, linked_decision_ids, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (item["evidence_id"], user.tenant_id, item["source_type"], item["original_content"],
+                 json.dumps(item["extracted_facts"]), json.dumps([decision_id]), now),
+            )
         await db.execute(
             "INSERT INTO decisions (decision_id, tenant_id, entity_type, entity_id, gross_amount, "
             "line_items, final_amount, policy_version_id, approver_id, approved_at, model_output, "
             "prev_decision_hash, decision_hash, created_at, status) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                decision_id, user.tenant_id, req.entity_type, req.entity_id, req.gross_amount,
-                json.dumps(decision_data["line_items"]), final_amount,
-                ",".join(applicable_policies), approver_id, now,
-                json.dumps(decision_data["model_output"]),
-                prev_hash, decision_data["decision_hash"], now, "REVIEW_REQUIRED",
-            ),
+            (decision_id, user.tenant_id, decision["entity_type"], decision["entity_id"],
+             decision["gross_amount"], json.dumps(decision["line_items"]), decision["final_amount"],
+             decision["policy_version_id"], decision["approver_id"], decision["approved_at"],
+             json.dumps(decision["model_output"]), decision["prev_decision_hash"],
+             decision["decision_hash"], decision["created_at"], decision["status"]),
         )
-
-        # Link evidence — read-modify-write to avoid SQLite/PostgreSQL
-        # json_insert compatibility issues.
-        for ev_id in evidence_ids:
-            cursor = await db.execute(
-                "SELECT linked_decision_ids FROM evidence WHERE evidence_id = ? AND tenant_id = ?",
-                (ev_id, user.tenant_id),
-            )
-            row = await cursor.fetchone()
-            if row:
-                current_ids = _parse_json_field(
-                    row["linked_decision_ids"] if hasattr(row, "keys") else row[0]
-                )
-                if not isinstance(current_ids, list):
-                    current_ids = []
-                if decision_id not in current_ids:
-                    current_ids.append(decision_id)
-                await db.execute(
-                    "UPDATE evidence SET linked_decision_ids = ? "
-                    "WHERE evidence_id = ? AND tenant_id = ?",
-                    (json.dumps(current_ids), ev_id, user.tenant_id),
-                )
-
         await db.commit()
-
-        await log_audit(user.tenant_id, "decision.created", "decision", decision_id,
-                        user_id=user.user_id,
-                        details={"entity_id": req.entity_id, "gross_amount": req.gross_amount,
-                                 "final_amount": final_amount, "evidence_count": len(evidence_ids)})
-
-        return {
-            "status": "analyzed",
-            "decision_id": decision_id,
-            "decision_status": "REVIEW_REQUIRED",
-            "gross_amount": req.gross_amount,
-            "final_amount": final_amount,
-            "line_items": [item.model_dump() for item in line_items],
-            "evidence_count": len(evidence_ids),
-            "evidence_ids": evidence_ids,
-            "claims": claims,
-            "decision_hash": decision_data["decision_hash"],
-            "prev_decision_hash": prev_hash,
-            "message": "Decision analyzed successfully. Review for approval.",
-        }
     finally:
         await db.close()
+
+    await log_audit(user.tenant_id, "decision.created", "decision", decision_id,
+                    user_id=user.user_id, details={"entity_id": entity_id, "analysis_mode": req.analysis_mode,
+                                                  "evidence_count": len(evidence)})
+    return _draft_response(decision)
+
+
+def _draft_response(decision: dict) -> dict:
+    model = decision["model_output"]
+    evidence_ids = model["evidence_ids"]
+    return {
+        "status": "analyzed", "decision_status": decision["status"], "decision_id": decision["decision_id"],
+        "gross_amount": decision["gross_amount"], "final_amount": decision["final_amount"],
+        "line_items": decision["line_items"], "evidence_count": len(evidence_ids), "evidence_ids": evidence_ids,
+        "claims": model["claims"], "decision_hash": decision["decision_hash"],
+        "prev_decision_hash": decision["prev_decision_hash"], "analysis_mode": model["analysis_mode"],
+        "reasoning_summary": model.get("reasoning_summary", ""), "extracted_facts_count": model.get("extracted_facts_count", 0),
+        "review_notes": [outcome["reason"] for outcome in model.get("policy_outcomes", [])
+                         if outcome.get("outcome") == "UNRESOLVED"],
+        "message": "Draft created for review.",
+    }
 
 
 # ---------------------------------------------------------------------------

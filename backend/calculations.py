@@ -3,8 +3,30 @@
 All amounts are calculated here using pure functions.
 The LLM NEVER determines financial amounts.
 """
+from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 from models import LineItem
+
+
+def decision_uses_paise(metadata: dict) -> bool:
+    unit = metadata.get("currency_unit")
+    return unit == "paise" if unit else metadata.get("source") in ("razorpay", "reconciliation", "settlement_recon")
+
+
+def evidence_amount_paise(data: dict, *legacy_keys: str) -> int | None:
+    """Read explicitly labelled amounts and known legacy integer-paise fields."""
+    for key in ("amount_paise", "amount_rupees", *legacy_keys):
+        if key not in data:
+            continue
+        try:
+            value = Decimal(str(data[key]))
+            paise = value * 100 if key == "amount_rupees" else value
+            if paise.is_finite() and 0 <= paise <= 9_007_199_254_740_991 and paise == paise.to_integral_value():
+                return int(paise)
+        except (InvalidOperation, OverflowError, ValueError):
+            pass
+        return None
+    return None
 
 
 # ── Exception categories ─────────────────────────────────────────────
@@ -29,7 +51,7 @@ ALL_EXCEPTION_CATEGORIES = {
 
 def calculate_platform_fee(gross_amount: int, fee_percentage: float = 0.08) -> int:
     """Calculate platform fee as percentage of gross amount."""
-    return int(gross_amount * fee_percentage)
+    return int(gross_amount * Decimal(str(fee_percentage)))
 
 
 def calculate_sla_penalty(gross_amount: int, penalty_amount: int) -> int:

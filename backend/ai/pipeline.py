@@ -156,6 +156,52 @@ def _map_claims_to_calculation_params(claims: list[dict]) -> dict:
     return params
 
 
+def _transaction_deductions(claims, evidence_records, policy_ids):
+    """Apply the configured seller policies only to cited, structured facts."""
+    from calculations import evidence_amount_paise
+
+    records = {row["evidence_id"]: row for row in evidence_records}
+    order_ids = {str(order_id) for row in evidence_records if row["source_type"] == "order"
+                 if (order_id := json.loads(row["raw_content"]).get("order_id"))}
+    cited = {"sla_breach": set(), "return_processed": set()}
+    policies = {"sla_breach": "sla_4_2", "return_processed": "returns_3_1"}
+    for claim in claims:
+        kind = claim.get("claim_type")
+        clause = policies.get(kind)
+        ids = claim.get("evidence_ids", [])
+        if clause and clause in policy_ids and claim.get("policy_clause_id") == clause and ids and all(value in records for value in ids):
+            cited[kind].update(ids)
+
+    delays, refunds = {}, {}
+    for evidence_id, row in records.items():
+        data = json.loads(row["raw_content"])
+        if order_ids and str(data.get("order_id", "")) not in order_ids:
+            continue
+        if evidence_id in cited["sla_breach"] and row["source_type"] == "delivery":
+            delay = data.get("delay_business_days", data.get("delay_days"))
+            if isinstance(delay, str) and delay.isdecimal() and len(delay) <= 6:
+                delay = int(delay)
+            if type(delay) is int and 0 <= delay <= 3660:
+                delays[evidence_id] = delay
+        if evidence_id in cited["return_processed"] and row["source_type"] == "refund_record":
+            if str(data.get("status", "")).strip().lower() != "processed" or data.get("within_return_window") is not True:
+                continue
+            amount = evidence_amount_paise(data, "refund_amount", "amount")
+            if amount and data.get("refund_id"):
+                refunds.setdefault(str(data["refund_id"]), []).append((evidence_id, amount))
+
+    penalty = 0
+    if delays and len(set(delays.values())) == 1:
+        days = next(iter(delays.values()))
+        penalty = 1_200_000 if days >= 3 else 500_000 if days > 0 else 0
+    confirmed_refunds = [group for group in refunds.values() if len({amount for _, amount in group}) == 1]
+    reserve = sum(group[0][1] for group in confirmed_refunds)
+    return {"has_sla_breach": bool(penalty), "sla_penalty_amount": penalty,
+            "has_returns": bool(reserve), "return_reserve_amount": reserve,
+            "evidence_ids": {"sla_penalty": list(delays),
+                             "return_reserve": [key for group in confirmed_refunds for key, _ in group]}}
+
+
 # ── Evidence Sufficiency States ──────────────────────────────────────
 # Every case is classified into exactly one of these states.
 # This is deterministic — no LLM confidence number overrides it.
@@ -342,7 +388,7 @@ def _evaluate_claim_policy(
                             "outcome": POLICY_SATISFIED,
                             "reason": f"Order {content.get('order_id', '?')} has amount {amount} — platform fee applies",
                         }
-                except (json.JSONDecodeError, KeyError):
+                except (json.JSONDecodeError, AttributeError, TypeError, KeyError):
                     continue
         return {
             "outcome": POLICY_VIOLATED,
@@ -368,7 +414,7 @@ def _evaluate_claim_policy(
                             "outcome": POLICY_VIOLATED,
                             "reason": f"Delivery delay {delay} days < 3 — SLA breach NOT triggered",
                         }
-                except (json.JSONDecodeError, KeyError):
+                except (json.JSONDecodeError, AttributeError, TypeError, KeyError):
                     continue
         return {
             "outcome": POLICY_UNRESOLVED,
@@ -534,6 +580,7 @@ def run_pipeline(
     agent_result: dict | None = None,
     *,
     tenant_id: str = "",
+    transaction: dict | None = None,
 ) -> dict:
     """Execute the full AI pipeline for a scenario.
 
@@ -680,8 +727,8 @@ def run_pipeline(
     stage_start = time.time()
 
     # Determine gross amount from order evidence
-    gross_amount = 0
-    for ev in evidence_records:
+    gross_amount = transaction["gross_amount"] if transaction else 0
+    for ev in ([] if transaction else evidence_records):
         if ev["source_type"] == "order":
             try:
                 content = json.loads(ev["raw_content"])
@@ -694,7 +741,12 @@ def run_pipeline(
         raise ValueError("Could not determine gross amount from order evidence")
 
     # Map claims to calculation parameters
-    calc_params = _map_claims_to_calculation_params(reasoning_result["claims"])
+    claims = reasoning_result["claims"]
+    policy_outcomes = _evaluate_policy_outcomes(claims, evidence_records, policy_records)
+    calc_params = (
+        _transaction_deductions(claims, evidence_records, available_policy_ids)
+        if transaction else _map_claims_to_calculation_params(claims)
+    )
 
     # Platform fee evidence comes from order
     calc_params["evidence_ids"]["platform_fee"] = [
@@ -712,6 +764,22 @@ def run_pipeline(
     )
 
     final_amount = calculate_final_amount(gross_amount, line_items)
+    exceeds_gross = transaction and sum(item.amount for item in line_items) > gross_amount
+    if exceeds_gross:
+        line_items = [item for item in line_items if item.type == "fee"]
+        final_amount = calculate_final_amount(gross_amount, line_items)
+    if transaction:
+        for claim, outcome in zip(claims, policy_outcomes["outcomes"], strict=True):
+            clause = {"sla_breach": "sla_4_2", "return_processed": "returns_3_1"}.get(claim.get("claim_type"))
+            if clause:
+                item = next((line for line in line_items if line.policy_clause_id == clause and
+                             set(line.evidence_ids).intersection(claim.get("evidence_ids", []))), None)
+                outcome["outcome"] = POLICY_SATISFIED if item else POLICY_UNRESOLVED
+                outcome["reason"] = (
+                    "Cited transaction data supports this policy deduction." if item else
+                    "The deduction exceeded the available gross amount." if exceeds_gross else
+                    "Provide matching structured delivery or processed refund evidence to verify the deduction."
+                )
 
     # Validate calculation
     validation = validate_calculation(gross_amount, line_items, final_amount)
@@ -738,6 +806,8 @@ def run_pipeline(
         gross_amount=gross_amount,
         line_items=line_items,
     )
+    if exceeds_gross:
+        reasoning_result["reasoning_summary"] += " Policy deductions exceeded gross and were held for manual review."
 
     # Build immutable policy snapshot for historical reproducibility.
     # Each decision captures the exact policy content that was in effect,
@@ -752,13 +822,6 @@ def run_pipeline(
         for p in policy_records
     ]
 
-    # Stage 5a: Evaluate policy outcomes (deterministic)
-    policy_outcomes = _evaluate_policy_outcomes(
-        reasoning_result["claims"],
-        evidence_records,
-        policy_records,
-    )
-
     # Stage 5b: Deterministic approval gate
     # The LLM determines WHAT happened; this gate determines IF it is
     # safe to auto-approve.  ALL conditions must be met — no exceptions.
@@ -772,7 +835,7 @@ def run_pipeline(
         deep_evidence_needed = agent_result.get("deep_evidence_needed", False)
         deep_evidence_available = agent_result.get("deep_evidence_available", False)
 
-    approval_status = _determine_decision_status(
+    approval_status = "REVIEW_REQUIRED" if transaction else _determine_decision_status(
         agent_success=agent_success,
         evidence_sufficiency=evidence_sufficiency,
         evidence_errors=evidence_errors,
@@ -792,15 +855,16 @@ def run_pipeline(
 
     decision_data = {
         "decision_id": decision_id,
-        "entity_type": "seller",
-        "entity_id": _extract_seller_id(evidence_records),
+        "entity_type": transaction["entity_type"] if transaction else "seller",
+        "entity_id": transaction["entity_id"] if transaction else _extract_seller_id(evidence_records),
         "gross_amount": gross_amount,
         "line_items": [item.model_dump() for item in line_items],
         "final_amount": final_amount,
         "policy_version_id": ",".join(available_policy_ids),
-        "approver_id": "ai_pipeline",
+        "approver_id": "" if transaction else "ai_pipeline",
         "approved_at": now if approval_status == "APPROVED" else None,
         "model_output": {
+            **({"source": "groq_analysis", "currency_unit": "paise"} if transaction else {}),
             "scenario_id": scenario_id,
             "analysis_fingerprint": compute_analysis_fingerprint(
                 tenant_id=tenant_id,
