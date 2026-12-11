@@ -75,7 +75,7 @@ export default function FinanceSupportCenter() {
             <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">Finance Support Center</h1>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">
-            Gemini explains what the deterministic controller found. Every number it
+            Groq explains what the deterministic controller found. Every number it
             references comes from the ledger-backed engine — it never recalculates or mutates money.
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function FinanceSupportCenter() {
                 : 'bg-amber-500/[0.06] text-amber-700 ring-amber-500/20'
             }`}>
               <span className={`h-1.5 w-1.5 rounded-full ${status.available ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              {status.available ? `Gemini · ${status.model || 'connected'}` : 'Gemini unavailable'}
+              {status.available ? `Groq · ${status.model || 'connected'}` : 'Groq unavailable'}
             </span>
           )}
           {status && status.usage.invocations + status.usage.failures > 0 && (
@@ -155,7 +155,7 @@ export default function FinanceSupportCenter() {
             onKeyDown={(e) => { if (e.key === 'Enter' && question.trim() && !asking && !unavailable) ask(); }}
             placeholder={
               unavailable
-                ? 'Gemini is unavailable — the deterministic engine keeps running regardless.'
+                ? 'Groq is unavailable — the deterministic engine keeps running regardless.'
                 : mode === 'finance_qa'
                   ? 'e.g. Why is the match rate low? How many refund-related exceptions exist?'
                   : 'e.g. What should I investigate next?'
@@ -172,7 +172,7 @@ export default function FinanceSupportCenter() {
             {asking ? (
               <>
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                Asking Gemini…
+                Asking Groq…
               </>
             ) : (
               'Ask'
@@ -183,8 +183,8 @@ export default function FinanceSupportCenter() {
 
       {unavailable && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.05] px-4 py-3 text-[12px] leading-relaxed text-amber-800">
-          <span className="font-semibold">Gemini provider unavailable.</span>{' '}
-          {status?.error || 'The Support Center needs a configured Gemini API key.'} Deterministic
+          <span className="font-semibold">Groq provider unavailable.</span>{' '}
+          {status?.error || 'The Support Center needs a configured Groq API key.'} Deterministic
           reconciliation, the Control Room and the ledger are unaffected. You can retry once the
           provider is reachable.
           <button
@@ -206,7 +206,7 @@ export default function FinanceSupportCenter() {
       {answer && answer.status === 'ok' && (
         <div className="surface space-y-4 p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-stone-900">Gemini answer</h2>
+            <h2 className="text-[13px] font-semibold text-stone-900">Groq answer</h2>
             <span className="font-mono text-[10px] text-stone-400">
               {answer.provider} · {answer.model || ''} · {answer.latency_ms}ms
             </span>

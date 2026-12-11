@@ -1,5 +1,11 @@
 # Provider Architecture — Finance Controller
 
+Groq is the application's sole runtime AI provider. Decision analysis, deep evidence analysis, reconciliation investigation, and Finance Support all use the `GROQ_API_KEY` and `GROQ_MODEL` configured on the backend. Deterministic reconciliation can run without a Groq key.
+
+## Historical provider comparisons
+
+The following sections document the earlier multi-provider design and benchmark adapters.
+
 ## Overview
 
 The Finance Controller is **provider-independent**. The LLM layer uses a pluggable provider abstraction with deliberately different deployment roles.

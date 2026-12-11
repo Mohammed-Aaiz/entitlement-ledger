@@ -424,8 +424,8 @@ def _determine_decision_status(
     exceptions: list[dict],
     validation: dict,
     policy_outcomes: dict | None = None,
-    gemini_needed: bool = False,
-    gemini_available: bool = False,
+    deep_evidence_needed: bool = False,
+    deep_evidence_available: bool = False,
 ) -> str:
     """Deterministic approval gate.
 
@@ -445,7 +445,7 @@ def _determine_decision_status(
       6. No critical-severity exceptions
       7. Deterministic calculation passed validation
       8. All policy outcomes are SATISFIED (no VIOLATED/UNRESOLVED)
-      9. If deep evidence analysis was needed, Gemini must have responded
+      9. If deep evidence analysis was needed, Groq must have responded
     """
     # Condition 1: Agent must have succeeded
     if not agent_success:
@@ -513,10 +513,10 @@ def _determine_decision_status(
                 )
                 return "REVIEW_REQUIRED"
 
-    # Condition 9: If deep evidence analysis was needed, Gemini must have responded
-    if gemini_needed and not gemini_available:
+    # Condition 9: If deep evidence analysis was needed, Groq must have responded
+    if deep_evidence_needed and not deep_evidence_available:
         logger.info(
-            "Approval gate: REJECTED — deep evidence analysis needed but Gemini unavailable"
+            "Approval gate: REJECTED — deep evidence analysis needed but Groq unavailable"
         )
         return "REVIEW_REQUIRED"
 
@@ -761,13 +761,13 @@ def run_pipeline(
     # safe to auto-approve.  ALL conditions must be met — no exceptions.
     # The LLM never directly sets approval or monetary amounts.
     agent_success = True
-    gemini_needed = False
-    gemini_available = False
+    deep_evidence_needed = False
+    deep_evidence_available = False
     if agent_result is not None:
         agent_state_obj = agent_result.get("agent_state")
         agent_success = getattr(agent_state_obj, "success", False) if agent_state_obj else False
-        gemini_needed = agent_result.get("gemini_needed", False)
-        gemini_available = agent_result.get("gemini_available", False)
+        deep_evidence_needed = agent_result.get("deep_evidence_needed", False)
+        deep_evidence_available = agent_result.get("deep_evidence_available", False)
 
     approval_status = _determine_decision_status(
         agent_success=agent_success,
@@ -778,8 +778,8 @@ def run_pipeline(
         exceptions=exceptions,
         validation=validation,
         policy_outcomes=policy_outcomes,
-        gemini_needed=gemini_needed,
-        gemini_available=gemini_available,
+        deep_evidence_needed=deep_evidence_needed,
+        deep_evidence_available=deep_evidence_available,
     )
 
     # Stage 6: Create decision

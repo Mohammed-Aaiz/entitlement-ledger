@@ -27,19 +27,9 @@ Open [the app](http://localhost:5173) and sign in with `admin@demo.ledger` and `
 
 The demo writes to `backend/entitlement_demo.db`. The seeded decisions, audit trail, Defense Packet exports, reconciliation demo, and Razorpay event simulator work without external credentials. In **Razorpay Events**, simulate a payment and then process it to create a ledger decision. In **Finance Control Room**, run the demo dataset and open an exception to inspect its evidence.
 
-### Optional local AI
+### Optional Groq AI
 
-Start Ollama if it is not already running, then pull the default demo model from another terminal.
-
-```powershell
-ollama serve
-```
-
-```powershell
-ollama pull qwen3.5:2b
-```
-
-With the model installed, the demo can send evidence to Ollama for scenario and decision analysis. Set `OLLAMA_MODEL` in the backend terminal before starting `run.py --demo` to use another installed model. The separate Finance Support Center uses `GEMINI_API_KEY` in configured mode (`python run.py`).
+Set `GROQ_API_KEY` in `backend/.env` to enable decision analysis, AI investigation, and Finance Support. The default model is `openai/gpt-oss-120b`. You can set `GROQ_MODEL` to override it. The Groq key is used by the backend.
 
 ### Optional Razorpay Test Mode
 
@@ -69,7 +59,7 @@ Backend (Python/FastAPI/SQLite)
 ├── razorpay_client.py   # Minimal Razorpay REST client
 ├── razorpay_events.py   # Persisted event store (idempotent)
 ├── ai/
-│   ├── llm_provider.py  # Abstract LLM interface (Ollama/Claude)
+│   ├── llm_provider.py  # Groq runtime provider and benchmark adapters
 │   ├── extraction.py    # Evidence extraction via LLM
 │   ├── reasoning.py     # Claim reasoning via LLM
 │   ├── pipeline.py      # Full AI pipeline orchestrator
@@ -95,7 +85,7 @@ Frontend (React/TypeScript/Vite/Tailwind)
 
 4. **Defense Packet** — Complete evidence package for dispute resolution including financial breakdown, all evidence, applicable policies, and integrity verification.
 
-5. **Pluggable LLM providers** — The demo uses local Ollama. Configured environments can use the cloud providers listed in `backend/.env.example`.
+5. **Groq AI** — Groq handles evidence analysis and finance support. The financial engine remains deterministic.
 
 6. **Razorpay as evidence source** — Webhook events become financial evidence records. The AI interprets them alongside operational evidence.
 
@@ -190,9 +180,8 @@ GET /api/decisions/{decision_id}
 
 See `backend/.env.example` for all configuration options. Key variables:
 
-- `OLLAMA_MODEL` — LLM model name (default: `qwen3.5:latest`)
-- `OLLAMA_BASE_URL` — Ollama server URL (default: `http://localhost:11434`)
-- `ANTHROPIC_API_KEY` — Optional: use Claude instead of Ollama
+- `GROQ_API_KEY` — Enables Groq AI features
+- `GROQ_MODEL` — Groq model (default: `openai/gpt-oss-120b`)
 - `RAZORPAY_KEY_ID` — Optional: Razorpay test-mode key
 - `RAZORPAY_KEY_SECRET` — Optional: Razorpay secret
 - `RAZORPAY_WEBHOOK_SECRET` — Optional: Webhook signature verification

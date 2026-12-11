@@ -761,8 +761,8 @@ class TestOpenRouterProvider:
             assert isinstance(result, dict)
             assert result["classification"] == "clear"
 
-    def test_factory_selects_openrouter(self):
-        """Test that factory selects OpenRouter when OPENROUTER_API_KEY is set."""
+    def test_openrouter_adapter_is_available_with_key(self):
+        """Exercise the standalone OpenRouter adapter."""
         with patch.dict(os.environ, {
             "OPENROUTER_API_KEY": "test-key",
             "OPENROUTER_MODEL": "openrouter/free",
@@ -1353,8 +1353,8 @@ class TestGeminiProvider:
             assert isinstance(result, dict)
             assert result["classification"] == "clear"
 
-    def test_factory_selects_gemini(self):
-        """Test that factory selects Gemini when GEMINI_API_KEY is set."""
+    def test_gemini_adapter_is_available_with_key(self):
+        """Exercise the standalone Gemini adapter."""
         with patch.dict(os.environ, {
             "GEMINI_API_KEY": "test-key",
             "GEMINI_MODEL": "gemini-2.5-flash",
@@ -1370,28 +1370,18 @@ class TestGeminiProvider:
                 for key in ["GEMINI_API_KEY", "GEMINI_MODEL"]:
                     os.environ.pop(key, None)
 
-    def test_factory_prefers_gemini_over_openrouter(self):
-        """Test that Gemini is preferred over OpenRouter when both keys are present."""
+    def test_runtime_does_not_fall_back_to_other_cloud_providers(self):
         with patch.dict(os.environ, {
             "GEMINI_API_KEY": "gemini-key",
             "OPENROUTER_API_KEY": "openrouter-key",
-            "GROQ_API_KEY": "",  # Clear to prevent env leakage from .env
-        }, clear=False):
+            "GROQ_API_KEY": "",
+        }, clear=True):
             reset_provider()
             try:
-                with patch.dict("sys.modules", {"google": Mock(), "google.genai": Mock()}):
-                    # Mock Ollama as unavailable
-                    with patch("ai.llm_provider.OllamaProvider") as MockOllama:
-                        mock_ollama = Mock()
-                        mock_ollama.is_available.return_value = False
-                        MockOllama.return_value = mock_ollama
-
-                        provider = get_provider()
-                        assert provider.provider_info()["provider"] == "gemini"
+                with pytest.raises(EnvironmentError, match="GROQ_API_KEY"):
+                    get_provider()
             finally:
                 reset_provider()
-                for key in ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY"]:
-                    os.environ.pop(key, None)
 
     def test_no_part_from_text_positional_arg(self):
         """Regression: verify we do NOT call Part.from_text() with positional args.

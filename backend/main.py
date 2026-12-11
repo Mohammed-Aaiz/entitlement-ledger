@@ -26,7 +26,8 @@ from fastapi.responses import JSONResponse
 
 # Load configuration before importing modules that read it at import time.
 _backend_dir = Path(__file__).parent
-load_dotenv(_backend_dir / ".env")
+if os.environ.get("TESTING", "").lower() not in ("true", "1", "yes"):
+    load_dotenv(_backend_dir / ".env")
 
 from database import init_db, get_db, log_audit, close_db, check_db_health
 from rate_limit import RateLimitMiddleware

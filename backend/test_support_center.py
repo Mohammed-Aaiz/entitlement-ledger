@@ -1,9 +1,9 @@
-"""Tests for the Gemini Finance Support Center.
+"""Tests for the Groq Finance Support Center.
 
 Covers:
 - Tenant-scoped context builders (run summary, case, exceptions, tiers)
   return only real deterministic data and enforce tenant boundaries.
-- Bounded Gemini completion: grounded answer, structured schema validation.
+- Bounded Groq completion: grounded answer, structured schema validation.
 - Citation validation: model-supplied IDs not in the context are dropped.
 - Failure isolation: malformed output, provider 429/timeout/key errors are
   controlled states — never invented answers, never touching reconciliation.
@@ -33,16 +33,16 @@ def _reset_usage():
 
 
 # ---------------------------------------------------------------------------
-# Stub Gemini provider
+# Stub Groq provider
 # ---------------------------------------------------------------------------
 
-class StubGemini:
+class StubGroq:
     def __init__(self, payload):
         self.payload = payload
         self.calls = []
 
     def provider_info(self):
-        return {"provider": "gemini", "model": "stub-model"}
+        return {"provider": "groq", "model": "stub-model"}
 
     def is_available(self):
         return True
@@ -50,7 +50,7 @@ class StubGemini:
     def complete_json(self, prompt, system="", max_tokens=2048,
                       temperature=0.0, response_schema=None):
         self.calls.append({"prompt_len": len(prompt), "system": system})
-        # Simulate a provider that returns a parsed dict (Gemini path).
+        # Simulate a provider that returns a parsed dict (Groq path).
         if isinstance(self.payload, Exception):
             raise self.payload
         return self.payload
@@ -176,7 +176,7 @@ class _FakeDB:
 
 class TestAskSupportCenter:
     def test_valid_answer_passes_schema_and_citations(self):
-        stub = StubGemini(_valid_answer())
+        stub = StubGroq(_valid_answer())
         result = ask_support_center(
             "Why did this case fail?", {"case": {"case_id": "case_gt_1"}},
             allowed_ids={"case_gt_1"}, provider=stub,
@@ -190,7 +190,7 @@ class TestAskSupportCenter:
     def test_unsupported_citations_are_dropped(self):
         payload = _valid_answer()
         payload["citations"] = ["case_gt_1", "fabricated_case_999"]
-        stub = StubGemini(payload)
+        stub = StubGroq(payload)
         result = ask_support_center(
             "Why?", {"case": {"case_id": "case_gt_1"}},
             allowed_ids={"case_gt_1"}, provider=stub,
@@ -201,14 +201,14 @@ class TestAskSupportCenter:
 
     def test_malformed_output_is_failed_not_invented(self):
         # Missing required "answer" field (wrong type + wrong shape).
-        stub = StubGemini({"unrelated": 1})
+        stub = StubGroq({"unrelated": 1})
         result = ask_support_center("Why?", {"case": {}}, provider=stub)
         assert result.status == "failed"
         assert "malformed" in result.technical_reason
         assert result.answer is None
 
     def test_provider_429_is_unavailable_with_safe_reason(self):
-        stub = StubGemini(Exception("Gemini API error 429: rate limit exceeded"))
+        stub = StubGroq(Exception("Groq API error 429: rate limit exceeded"))
         result = ask_support_center("Why?", {"case": {}}, provider=stub)
         assert result.status == "unavailable"
         assert "429" in result.technical_reason
@@ -216,22 +216,22 @@ class TestAskSupportCenter:
         assert result.usage["failures"] == 1
 
     def test_provider_timeout_is_unavailable(self):
-        stub = StubGemini(Exception("request timed out after 30s"))
+        stub = StubGroq(Exception("request timed out after 30s"))
         result = ask_support_center("Why?", {"case": {}}, provider=stub)
         assert result.status == "unavailable"
         assert "timed out" in result.technical_reason
 
     def test_missing_key_is_unavailable(self):
         def _no_provider():
-            raise EnvironmentError("GEMINI_API_KEY not set")
-        with patch.object(support_center, "_gemini_provider", _no_provider):
+            raise EnvironmentError("GROQ_API_KEY not set")
+        with patch.object(support_center, "_groq_provider", _no_provider):
             result = ask_support_center("Why?", {"case": {}})
         assert result.status == "unavailable"
         assert result.answer is None
 
     def test_answer_schema_validates_confidence_boundaries(self):
         # confidence-like fields don't exist here — answer must be a string.
-        stub = StubGemini({"answer": 1234, "citations": []})
+        stub = StubGroq({"answer": 1234, "citations": []})
         result = ask_support_center("Why?", {"case": {}}, provider=stub)
         assert result.status == "failed"
 
@@ -298,7 +298,7 @@ class TestSupportApi:
         resp = auth_client.get("/api/reconciliation/support/status")
         assert resp.status_code == 200
         body = resp.json()
-        assert body["provider"] == "gemini"
+        assert body["provider"] == "groq"
         assert "modes" in body and "usage" in body
         # availability is env-dependent; the shape must always be present.
         assert "available" in body
@@ -329,7 +329,7 @@ class TestSupportApi:
     def test_ask_grounded_answer_via_stub(self, auth_client):
         from reconciliation import support_routes
         from reconciliation.support_center import SupportCenterResult
-        stub = StubGemini(_valid_answer())
+        stub = StubGroq(_valid_answer())
 
         def fake_ask(*a, **k):
             return ask_support_center(a[0], a[1],
@@ -352,7 +352,7 @@ class TestSupportApi:
 
         def fake_unavailable(*a, **k):
             return SupportCenterResult(status="unavailable",
-                                       technical_reason="Gemini unavailable (connection error)")
+                                       technical_reason="Groq unavailable (connection error)")
 
         with patch.object(support_routes, "ask_support_center", side_effect=fake_unavailable):
             resp = auth_client.post("/api/reconciliation/support/ask",
@@ -367,7 +367,7 @@ class TestSupportApi:
 
     def test_usage_counters_are_real(self):
         before = usage_snapshot()
-        stub = StubGemini(_valid_answer())
+        stub = StubGroq(_valid_answer())
         ask_support_center("Why?", {"case": {}}, allowed_ids=set(), provider=stub)
         after = usage_snapshot()
         assert after["invocations"] == before["invocations"] + 1

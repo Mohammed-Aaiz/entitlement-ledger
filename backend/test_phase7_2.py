@@ -2,7 +2,7 @@
 
 Tests for:
 1. Deterministic policy outcome evaluation
-2. Gemini-unavailable safety
+2. Groq-unavailable safety
 3. Policy satisfied → APPROVED
 4. Policy violated → NOT APPROVED
 5. Policy unresolved → NOT APPROVED
@@ -78,7 +78,7 @@ def _make_policies():
 
 def _make_agent_result(claims=None, classification="clear", confidence=0.95,
                        success=True, stop_reason="analysis_complete",
-                       gemini_needed=False, gemini_available=False):
+                       deep_evidence_needed=False, deep_evidence_available=False):
     if claims is None:
         claims = [{
             "claim_type": "platform_fee",
@@ -104,8 +104,8 @@ def _make_agent_result(claims=None, classification="clear", confidence=0.95,
             success=success,
         ),
         "tool_calls": 2,
-        "gemini_needed": gemini_needed,
-        "gemini_available": gemini_available,
+        "deep_evidence_needed": deep_evidence_needed,
+        "deep_evidence_available": deep_evidence_available,
     }
 
 
@@ -246,11 +246,11 @@ class TestPolicyOutcomeEvaluation:
 # 2. GEMINI-UNAVAILABLE SAFETY
 # ═════════════════════════════════════════════════════════════════════
 
-class TestGeminiUnavailableSafety:
-    """When Gemini is needed but unavailable, decision must not be APPROVED."""
+class TestGroqUnavailableSafety:
+    """When Groq is needed but unavailable, decision must not be APPROVED."""
 
-    def test_gemini_needed_unavailable_blocks_approval(self):
-        """Gemini needed + unavailable → REVIEW_REQUIRED."""
+    def test_deep_evidence_needed_unavailable_blocks_approval(self):
+        """Groq needed + unavailable → REVIEW_REQUIRED."""
         from ai.pipeline import _determine_decision_status, SUFFICIENT
 
         status = _determine_decision_status(
@@ -261,13 +261,13 @@ class TestGeminiUnavailableSafety:
             classification="clear",
             exceptions=[],
             validation={"valid": True},
-            gemini_needed=True,
-            gemini_available=False,
+            deep_evidence_needed=True,
+            deep_evidence_available=False,
         )
         assert status == "REVIEW_REQUIRED"
 
     def test_gemini_not_needed_skips_check(self):
-        """Gemini not needed → gate ignores Gemini availability."""
+        """Groq not needed → gate ignores Groq availability."""
         from ai.pipeline import _determine_decision_status, SUFFICIENT
 
         status = _determine_decision_status(
@@ -278,13 +278,13 @@ class TestGeminiUnavailableSafety:
             classification="clear",
             exceptions=[],
             validation={"valid": True},
-            gemini_needed=False,
-            gemini_available=False,
+            deep_evidence_needed=False,
+            deep_evidence_available=False,
         )
         assert status == "APPROVED"
 
-    def test_gemini_needed_available_allows_approval(self):
-        """Gemini needed + available → gate continues."""
+    def test_deep_evidence_needed_available_allows_approval(self):
+        """Groq needed + available → gate continues."""
         from ai.pipeline import _determine_decision_status, SUFFICIENT
 
         status = _determine_decision_status(
@@ -295,20 +295,20 @@ class TestGeminiUnavailableSafety:
             classification="clear",
             exceptions=[],
             validation={"valid": True},
-            gemini_needed=True,
-            gemini_available=True,
+            deep_evidence_needed=True,
+            deep_evidence_available=True,
         )
         assert status == "APPROVED"
 
     def test_agent_result_includes_gemini_flags(self):
-        """Agent result must include gemini_needed and gemini_available flags."""
+        """Agent result must include deep_evidence_needed and deep_evidence_available flags."""
         from ai.agent import run_agent
         import inspect
         # Verify run_agent returns dict with gemini flags in its docstring/implementation
         # The flags are added to the return dict by run_agent
         source = inspect.getsource(run_agent)
-        assert "gemini_needed" in source, "run_agent must return gemini_needed flag"
-        assert "gemini_available" in source, "run_agent must return gemini_available flag"
+        assert "deep_evidence_needed" in source, "run_agent must return deep_evidence_needed flag"
+        assert "deep_evidence_available" in source, "run_agent must return deep_evidence_available flag"
 
 
 # ═════════════════════════════════════════════════════════════════════
@@ -576,7 +576,7 @@ class TestComprehensiveSafetyCases:
         assert result["decision"]["status"] != "APPROVED"
 
     def test_case_f_gemini_unavailable(self):
-        """F: Gemini needed but unavailable → REVIEW_REQUIRED."""
+        """F: Groq needed but unavailable → REVIEW_REQUIRED."""
         from ai.pipeline import _determine_decision_status, SUFFICIENT
 
         status = _determine_decision_status(
@@ -587,8 +587,8 @@ class TestComprehensiveSafetyCases:
             classification="clear",
             exceptions=[],
             validation={"valid": True},
-            gemini_needed=True,
-            gemini_available=False,
+            deep_evidence_needed=True,
+            deep_evidence_available=False,
         )
         assert status == "REVIEW_REQUIRED"
 

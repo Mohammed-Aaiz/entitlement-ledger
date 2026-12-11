@@ -444,7 +444,7 @@ class TestEvidenceIntelligence:
 
     def test_validate_result_references(self):
         """Invalid evidence references are rejected."""
-        from ai.evidence_intelligence import _validate_gemini_evidence_result
+        from ai.evidence_intelligence import _validate_deep_evidence_result
         evidence = [
             {"evidence_id": "ev_001", "source_type": "order",
              "raw_content": "{}"},
@@ -461,7 +461,7 @@ class TestEvidenceIntelligence:
             "source_evidence_ids": ["ev_001", "ev_nonexistent"],
             "summary": "test",
         }
-        result = _validate_gemini_evidence_result(parsed, evidence)
+        result = _validate_deep_evidence_result(parsed, evidence)
         # ev_nonexistent should be filtered out
         assert len(result.facts) == 1
         assert result.facts[0]["evidence_id"] == "ev_001"
@@ -469,16 +469,16 @@ class TestEvidenceIntelligence:
 
     def test_validate_result_empty(self):
         """Empty result is valid."""
-        from ai.evidence_intelligence import _validate_gemini_evidence_result
-        result = _validate_gemini_evidence_result({}, [])
+        from ai.evidence_intelligence import _validate_deep_evidence_result
+        result = _validate_deep_evidence_result({}, [])
         assert result.facts == []
         assert result.confidence == 0.0
 
     def test_validate_result_confidence_clamped(self):
         """Confidence is clamped to 0.0-1.0."""
-        from ai.evidence_intelligence import _validate_gemini_evidence_result
+        from ai.evidence_intelligence import _validate_deep_evidence_result
         parsed = {"confidence": 2.0, "facts": [], "source_evidence_ids": []}
-        result = _validate_gemini_evidence_result(parsed, [])
+        result = _validate_deep_evidence_result(parsed, [])
         assert result.confidence == 1.0
 
     def test_deep_evidence_result_to_dict(self):

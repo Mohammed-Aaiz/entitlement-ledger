@@ -1,21 +1,21 @@
-"""Evidence Intelligence — Gemini's role in the Finance Controller.
+"""Evidence Intelligence — Deep analysis for the Finance Controller.
 
-Gemini performs deep evidence analysis for complex/unstructured cases.
+Groq performs deep evidence analysis for complex/unstructured cases.
 It is invoked ONLY when deterministic routing determines that deep
 evidence interpretation is required.
 
 Architecture:
-  Groq (controller) → needs_deep_evidence_analysis() → Gemini (evidence)
+  Groq (controller) → needs_deep_evidence_analysis() → Groq (evidence)
   → structured evidence result → validate → compact result → Groq (continue)
 
-Gemini MUST NOT:
+Groq MUST NOT:
   - Calculate monetary amounts
   - Determine final payout
   - Approve/reject payments
   - Introduce new policy IDs
   - Introduce new evidence IDs
 
-Gemini returns ONLY:
+Groq returns ONLY:
   - Extracted facts with evidence references
   - Document interpretation
   - Contradiction identification
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Deterministic routing — decides when Gemini is needed
+# Deterministic routing — decides when Groq is needed
 # ---------------------------------------------------------------------------
 
 # Evidence source types that may benefit from deep interpretation
@@ -62,7 +62,7 @@ def needs_deep_evidence_analysis(
     *,
     force_deep: bool = False,
 ) -> bool:
-    """Determine whether this case requires Gemini deep evidence analysis.
+    """Determine whether this case requires Groq deep evidence analysis.
 
     This function is DETERMINISTIC — no randomness, no LLM calls.
     The application decides when deep analysis is needed.
@@ -81,7 +81,7 @@ def needs_deep_evidence_analysis(
       - Cases with only order + delivery + refund evidence
     """
     if force_deep:
-        logger.info("Gemini routing: forced deep analysis")
+        logger.info("Groq routing: forced deep analysis")
         return True
 
     if not evidence_records:
@@ -91,7 +91,7 @@ def needs_deep_evidence_analysis(
     source_types = {ev.get("source_type", "") for ev in evidence_records}
     if source_types & _DEEP_ANALYSIS_SOURCE_TYPES:
         logger.info(
-            "Gemini routing: document evidence detected (%s)",
+            "Groq routing: document evidence detected (%s)",
             source_types & _DEEP_ANALYSIS_SOURCE_TYPES,
         )
         return True
@@ -105,7 +105,7 @@ def needs_deep_evidence_analysis(
             if isinstance(raw, str) and len(raw) > _LONG_CONTENT_THRESHOLD:
                 if ev.get("source_type", "") in _UNSTRUCTURED_TYPES:
                     logger.info(
-                        "Gemini routing: long unstructured content in %s (%d chars)",
+                        "Groq routing: long unstructured content in %s (%d chars)",
                         ev.get("evidence_id"), len(raw),
                     )
                     return True
@@ -115,7 +115,7 @@ def needs_deep_evidence_analysis(
     # Complexity heuristic: many evidence records
     if len(evidence_records) > 5:
         logger.info(
-            "Gemini routing: complexity heuristic (%d evidence records)",
+            "Groq routing: complexity heuristic (%d evidence records)",
             len(evidence_records),
         )
         return True
@@ -123,7 +123,7 @@ def needs_deep_evidence_analysis(
     # Check for potentially conflicting structured evidence
     # (e.g., delivery source type with different conclusions)
     if _has_potential_contradictions(evidence_records):
-        logger.info("Gemini routing: potential contradictions detected")
+        logger.info("Groq routing: potential contradictions detected")
         return True
 
     return False
@@ -167,15 +167,15 @@ def _has_potential_contradictions(evidence_records: list[dict]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Gemini evidence contract — structured result
+# Groq evidence contract — structured result
 # ---------------------------------------------------------------------------
 
 @dataclass
 class DeepEvidenceResult:
-    """Structured result from Gemini's deep evidence analysis.
+    """Structured result from Groq's deep evidence analysis.
 
-    This is the contract between Gemini and the controller.
-    Gemini produces this; the controller validates it.
+    This is the contract between Groq and the controller.
+    Groq produces this; the controller validates it.
     """
     facts: list[dict] = field(default_factory=list)
     document_references: list[str] = field(default_factory=list)
@@ -196,37 +196,37 @@ class DeepEvidenceResult:
 
 
 # ---------------------------------------------------------------------------
-# Gemini evidence analysis — structured output schema
+# Groq evidence analysis — structured output schema
 # ---------------------------------------------------------------------------
 
 try:
     from pydantic import BaseModel, Field as PydanticField
 
-    class GeminiEvidenceFact(BaseModel):
-        """A single fact extracted by Gemini from complex evidence."""
+    class StructuredEvidenceFact(BaseModel):
+        """A single fact extracted by Groq from complex evidence."""
         fact_type: str = PydanticField(description="Type of fact")
         value: str = PydanticField(description="Description of the fact")
         evidence_id: str = PydanticField(description="Source evidence ID")
         confidence: float = PydanticField(ge=0.0, le=1.0)
 
-    class GeminiEvidenceResult(BaseModel):
-        """Schema for Gemini's structured evidence analysis output."""
-        facts: list[GeminiEvidenceFact]
+    class StructuredEvidenceResult(BaseModel):
+        """Schema for Groq's structured evidence analysis output."""
+        facts: list[StructuredEvidenceFact]
         contradictions: list[str] = []
         confidence: float = PydanticField(ge=0.0, le=1.0)
         source_evidence_ids: list[str]
         summary: str
 
-    _GEMINI_SCHEMA_AVAILABLE = True
+    _EVIDENCE_SCHEMA_AVAILABLE = True
 except ImportError:
-    _GEMINI_SCHEMA_AVAILABLE = False
+    _EVIDENCE_SCHEMA_AVAILABLE = False
 
 
 # ---------------------------------------------------------------------------
-# Invoke Gemini for deep evidence analysis
+# Invoke Groq for deep evidence analysis
 # ---------------------------------------------------------------------------
 
-GEMINI_EVIDENCE_SYSTEM = (
+DEEP_EVIDENCE_SYSTEM = (
     "You are a financial evidence intelligence system. "
     "Analyze complex or unstructured evidence documents and extract "
     "structured facts. You MUST NOT calculate monetary amounts, approve "
@@ -237,7 +237,7 @@ GEMINI_EVIDENCE_SYSTEM = (
     "Return ONLY valid JSON."
 )
 
-GEMINI_EVIDENCE_PROMPT = """Analyze the following evidence records and extract structured facts.
+DEEP_EVIDENCE_PROMPT = """Analyze the following evidence records and extract structured facts.
 
 Evidence records:
 {evidence_text}
@@ -272,53 +272,34 @@ RULES:
 """
 
 
-async def analyze_evidence_with_gemini(
+async def analyze_deep_evidence(
     evidence_records: list[dict],
     *,
     tenant_id: str = "",
 ) -> DeepEvidenceResult:
-    """Invoke Gemini for deep evidence analysis.
+    """Invoke Groq for deep evidence analysis.
 
     This is called ONLY when needs_deep_evidence_analysis() returns True.
     The result is validated before being returned to the controller.
 
     Args:
         evidence_records: Evidence records to analyze
-        tenant_id: For logging (NOT sent to Gemini)
+        tenant_id: For logging (NOT sent to Groq)
 
     Returns:
         DeepEvidenceResult with validated facts and contradictions
     """
     if not is_ai_available():
-        logger.warning("Gemini evidence analysis requested but no provider available")
+        logger.warning("Groq evidence analysis requested but no provider available")
         return DeepEvidenceResult(
             facts=[],
             confidence=0.0,
             source_evidence_ids=[ev.get("evidence_id", "") for ev in evidence_records],
-            summary="Gemini not available — evidence analysis skipped",
+            summary="Groq not available — evidence analysis skipped",
         )
 
     provider = get_provider()
     provider_name = provider.provider_info().get("provider", "unknown")
-
-    # Only Gemini should be used for deep evidence analysis
-    if provider_name != "gemini":
-        logger.warning(
-            "Deep evidence analysis requested but provider is %s (not gemini). "
-            "Attempting Gemini via get_provider_by_name.",
-            provider_name,
-        )
-        try:
-            from ai.llm_provider import get_provider_by_name
-            provider = get_provider_by_name("gemini")
-        except (EnvironmentError, ValueError) as e:
-            logger.error("Cannot get Gemini provider: %s", e)
-            return DeepEvidenceResult(
-                facts=[],
-                confidence=0.0,
-                source_evidence_ids=[ev.get("evidence_id", "") for ev in evidence_records],
-                summary=f"Gemini provider not available: {e}",
-            )
 
     # Format evidence for the prompt (bounded — only key fields)
     evidence_summaries = []
@@ -343,44 +324,44 @@ async def analyze_evidence_with_gemini(
             })
 
     evidence_text = json.dumps(evidence_summaries, indent=2)
-    prompt = GEMINI_EVIDENCE_PROMPT.format(evidence_text=evidence_text)
+    prompt = DEEP_EVIDENCE_PROMPT.format(evidence_text=evidence_text)
 
     logger.info(
-        "Gemini evidence analysis: %d records, provider=%s",
+        "Groq evidence analysis: %d records, provider=%s",
         len(evidence_records), provider_name,
     )
 
     try:
         # Use complete_json with the evidence schema
-        schema = GeminiEvidenceResult if _GEMINI_SCHEMA_AVAILABLE else None
+        schema = StructuredEvidenceResult if _EVIDENCE_SCHEMA_AVAILABLE else None
         parsed = provider.complete_json(
             prompt,
-            system=GEMINI_EVIDENCE_SYSTEM,
+            system=DEEP_EVIDENCE_SYSTEM,
             max_tokens=2048,
             temperature=0.0,
             response_schema=schema,
         )
 
         # Validate the response
-        result = _validate_gemini_evidence_result(parsed, evidence_records)
+        result = _validate_deep_evidence_result(parsed, evidence_records)
         return result
 
     except Exception as e:
-        logger.error("Gemini evidence analysis failed: %s", str(e))
+        logger.error("Groq evidence analysis failed: %s", str(e))
         # Return safe fallback — not a failure, just skipped
         return DeepEvidenceResult(
             facts=[],
             confidence=0.0,
             source_evidence_ids=[ev.get("evidence_id", "") for ev in evidence_records],
-            summary=f"Gemini analysis failed: {str(e)[:200]}",
+            summary=f"Groq analysis failed: {str(e)[:200]}",
         )
 
 
-def _validate_gemini_evidence_result(
+def _validate_deep_evidence_result(
     parsed: dict,
     evidence_records: list[dict],
 ) -> DeepEvidenceResult:
-    """Validate Gemini's evidence analysis result.
+    """Validate Groq's evidence analysis result.
 
     Checks:
     - All referenced evidence_ids exist in the provided evidence
@@ -389,9 +370,9 @@ def _validate_gemini_evidence_result(
     - No financial amounts or approval language
     """
     if not isinstance(parsed, dict):
-        logger.warning("Gemini result is not a dict: %s", type(parsed))
+        logger.warning("Groq result is not a dict: %s", type(parsed))
         return DeepEvidenceResult(
-            summary="Invalid Gemini result format",
+            summary="Invalid Groq result format",
         )
 
     available_evidence_ids = {ev.get("evidence_id", "") for ev in evidence_records}
@@ -403,7 +384,7 @@ def _validate_gemini_evidence_result(
 
     if invalid_source_ids:
         logger.warning(
-            "Gemini referenced non-existent evidence: %s",
+            "Groq referenced non-existent evidence: %s",
             invalid_source_ids,
         )
 
@@ -416,7 +397,7 @@ def _validate_gemini_evidence_result(
         eid = fact.get("evidence_id", "")
         if eid not in available_evidence_ids:
             logger.warning(
-                "Gemini fact references non-existent evidence: %s", eid,
+                "Groq fact references non-existent evidence: %s", eid,
             )
             continue
         # Bound facts list

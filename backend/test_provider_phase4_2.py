@@ -810,55 +810,30 @@ class TestRateLimitHandling:
 class TestVercelSafety:
     """Production deployment never attempts localhost Ollama."""
 
-    def test_production_rejects_ollama(self):
-        """PRODUCTION_PROVIDER=ollama raises EnvironmentError."""
+    def test_runtime_uses_only_groq(self):
         from ai.llm_provider import get_provider, reset_provider
 
         reset_provider()
         try:
             with patch.dict(os.environ, {
-                "PRODUCTION_PROVIDER": "ollama",
-                "VERCEL": "1",
-            }):
-                with pytest.raises(EnvironmentError, match="not allowed"):
-                    get_provider()
+                "GROQ_API_KEY": "test_key",
+                "PRODUCTION_PROVIDER": "gemini",
+                "GEMINI_API_KEY": "unused",
+            }, clear=True):
+                assert get_provider().provider_info()["provider"] == "groq"
         finally:
             reset_provider()
 
-    def test_production_requires_explicit_provider(self):
-        """Production without PRODUCTION_PROVIDER requires cloud key."""
+    def test_runtime_without_groq_does_not_fall_back(self):
         from ai.llm_provider import get_provider, reset_provider
 
         reset_provider()
         try:
-            with patch.dict(os.environ, {
-                "VERCEL": "1",
-                "PRODUCTION_PROVIDER": "groq",
-                "GROQ_API_KEY": "",  # Empty key
-            }):
+            with patch.dict(os.environ, {"GEMINI_API_KEY": "unused"}, clear=True):
                 with pytest.raises(EnvironmentError, match="GROQ_API_KEY not set"):
                     get_provider()
         finally:
             reset_provider()
-
-    def test_production_not_localhost(self):
-        """is_production() detects Vercel environment."""
-        from ai.llm_provider import is_production
-
-        with patch.dict(os.environ, {"VERCEL": "1"}, clear=False):
-            assert is_production() is True
-
-        with patch.dict(os.environ, {"PRODUCTION_PROVIDER": "groq"}, clear=False):
-            assert is_production() is True
-
-        with patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=False):
-            assert is_production() is True
-
-        with patch.dict(os.environ, {"ENV": "production"}, clear=True):
-            assert is_production() is True
-
-        with patch.dict(os.environ, {"ENV": "development", "PRODUCTION_PROVIDER": ""}, clear=True):
-            assert is_production() is False
 
     def test_get_provider_by_name(self):
         """get_provider_by_name returns correct provider type."""

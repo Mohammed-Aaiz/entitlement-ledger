@@ -1,10 +1,10 @@
 """Finance Support Center API routes.
 
-    POST /api/reconciliation/support/ask      — Gemini-grounded support answer
+    POST /api/reconciliation/support/ask      — Groq-grounded support answer
     GET  /api/reconciliation/support/status  — provider + usage status
     GET  /api/reconciliation/support/modes   — supported capabilities
 
-All endpoints are tenant-scoped and authenticated.  Gemini failures surface
+All endpoints are tenant-scoped and authenticated.  Groq failures surface
 as controlled error envelopes (AI_UNAVAILABLE) and never affect the
 deterministic reconciliation engine.
 """
@@ -40,7 +40,7 @@ class SupportAskRequest(BaseModel):
 
 
 class SupportStatusResponse(BaseModel):
-    provider: str = "gemini"
+    provider: str = "groq"
     available: bool = False
     model: str = ""
     error: str = ""
@@ -60,19 +60,16 @@ class SupportAskResponse(BaseModel):
 
 
 def _provider_status() -> dict:
-    """Real Gemini availability from the configured provider."""
+    """Report whether the application has a configured Groq provider."""
     try:
-        from ai.llm_provider import get_provider_by_name
-        prov = get_provider_by_name("gemini")
+        from ai.llm_provider import get_provider
+        prov = get_provider()
         info = prov.provider_info()
-        available = bool(prov.is_available())
-        return {"provider": "gemini", "available": available,
-                "model": info.get("model", "") if available else "",
-                "error": "" if available else "GEMINI_API_KEY not set or Gemini SDK unavailable"}
-    except Exception as e:
-        msg = str(e)
-        return {"provider": "gemini", "available": False, "model": "",
-                "error": msg or "Gemini unavailable"}
+        return {"provider": "groq", "available": True,
+                "model": info.get("model", ""), "error": ""}
+    except EnvironmentError as e:
+        return {"provider": "groq", "available": False, "model": "",
+                "error": str(e)}
 
 
 @router.get("/reconciliation/support/status", response_model=SupportStatusResponse)
@@ -92,7 +89,7 @@ async def support_modes(user: CurrentUser = Depends(get_current_user)):
 
 @router.post("/reconciliation/support/ask", response_model=SupportAskResponse)
 async def support_ask(req: SupportAskRequest, user: CurrentUser = Depends(get_current_user)):
-    """Ask the Gemini Finance Support Center a grounded question."""
+    """Ask the Groq Finance Support Center a grounded question."""
     mode = support_center.canonical_mode(req.mode)
     if mode not in SUPPORT_MODES:
         raise HTTPException(422, f"Unsupported support mode '{req.mode}'. Valid: {sorted(SUPPORT_MODES)}")
@@ -120,12 +117,12 @@ async def support_ask(req: SupportAskRequest, user: CurrentUser = Depends(get_cu
             if result.status == "unavailable":
                 raise HTTPException(
                     503,
-                    detail=result.technical_reason or "Gemini unavailable",
+                    detail=result.technical_reason or "Groq unavailable",
                     headers={"Retry-After": "5"},
                 )
             raise HTTPException(
                 502,
-                detail=result.technical_reason or "Gemini failed",
+                detail=result.technical_reason or "Groq failed",
             )
 
         return SupportAskResponse(

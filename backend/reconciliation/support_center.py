@@ -1,17 +1,14 @@
-"""Gemini Finance Support Center.
+"""Groq Finance Support Center.
 
 Responsibility split (enforced by construction, documented in code):
 
-- GROQ            -> bounded per-case reconciliation AI investigator
-                      (reconciliation/ai_controller.py) — reads one case.
-- GEMINI          -> Finance Support Center (this module) — operator-facing
-                      explanations, run summaries, cross-case patterns,
-                      finance Q&A, review guidance.
+- GROQ            -> per-case reconciliation investigator and Finance Support
+                      Center for operator explanations and review guidance.
 - DETERMINISTIC   -> money calculation + financial validation + decision
                       authority (calculator/classifier/service).
 - LEDGER          -> auditability + integrity (hash chain).
 
-Gemini NEVER:
+Groq NEVER:
 - computes or invents monetary values or metrics
 - mutates payments/refunds/settlements/decisions/ledger state
 - runs arbitrary SQL — it only ever sees bounded context that THIS module
@@ -19,7 +16,7 @@ Gemini NEVER:
 - fabricates IDs — every identifier the model may cite is taken from the
   deterministic context supplied here, and citations are validated
 
-Failure isolation: any Gemini failure (missing key, HTTP 429/5xx, timeout,
+Failure isolation: any Groq failure (missing key, HTTP 429/5xx, timeout,
 connection error, malformed output) surfaces as a controlled support-center
 error state.  It NEVER affects the deterministic reconciliation engine.
 
@@ -40,11 +37,11 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Structured Gemini output schema
+# Structured Groq output schema
 # ---------------------------------------------------------------------------
 
 class SupportCenterAnswer(BaseModel):
-    """Schema-validated Gemini Support Center answer.
+    """Schema-validated Groq Support Center answer.
 
     The model is instructed to ground every statement in the supplied
     deterministic context.  ``citations`` may only reference identifiers
@@ -68,7 +65,7 @@ class SupportCenterAnswer(BaseModel):
 # ---------------------------------------------------------------------------
 
 class UsageCounters:
-    """Per-process Gemini Support Center usage counters (real invocations)."""
+    """Per-process Groq Support Center usage counters (real invocations)."""
 
     def __init__(self) -> None:
         self.invocations = 0
@@ -642,7 +639,7 @@ def _system_prompt() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Gemini call + validation (bounded, structured)
+# Groq call + validation (bounded, structured)
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -651,7 +648,7 @@ class SupportCenterResult:
     answer: Optional[dict] = None
     technical_reason: str = ""
     latency_ms: int = 0
-    provider: str = "gemini"
+    provider: str = "groq"
     model: str = ""
     unsupported_citations: list[str] = field(default_factory=list)
     usage: dict = field(default_factory=dict)
@@ -661,24 +658,24 @@ def _classify_failure(exc: Exception) -> str:
     msg = str(exc)
     lower = msg.lower()
     if "429" in msg or "rate limit" in lower or "quota" in lower:
-        return "Gemini API error 429: rate limit / quota exceeded"
+        return "Groq API error 429: rate limit / quota exceeded"
     if "503" in msg:
-        return "Gemini API error 503: service unavailable"
+        return "Groq API error 503: service unavailable"
     if "401" in msg or "api_key" in lower or "unauthorized" in lower:
-        return "Gemini authentication failed (invalid or missing API key)"
+        return "Groq authentication failed (invalid or missing API key)"
     if "timeout" in lower or "timed out" in lower or "deadline" in lower:
-        return "Gemini request timed out"
+        return "Groq request timed out"
     if "connection" in lower or "resolve" in lower or "unreachable" in lower:
-        return "Gemini unavailable (connection error)"
+        return "Groq unavailable (connection error)"
     if "json" in lower or "schema" in lower or "parse" in lower or "validate" in lower:
-        return "malformed Gemini output"
-    return f"Gemini provider error: {type(exc).__name__}"
+        return "malformed Groq output"
+    return f"Groq provider error: {type(exc).__name__}"
 
 
-def _gemini_provider():
-    """Default Gemini provider (env-configured)."""
-    from ai.llm_provider import get_provider_by_name
-    return get_provider_by_name("gemini")
+def _groq_provider():
+    """Default Groq provider (env-configured)."""
+    from ai.llm_provider import get_provider
+    return get_provider()
 
 
 def ask_support_center(
@@ -688,7 +685,7 @@ def ask_support_center(
     provider=None,
     max_tokens: int = 8000,
 ) -> SupportCenterResult:
-    """One bounded Gemini Support Center completion.
+    """One bounded Groq Support Center completion.
 
     - context is deterministic-only and tenant-scoped (assembled earlier).
     - provider is injectable for tests / failure simulation.
@@ -699,14 +696,14 @@ def ask_support_center(
 
     if provider is None:
         try:
-            provider = _gemini_provider()
+            provider = _groq_provider()
         except Exception as e:  # key missing / SDK absent
             reason = _classify_failure(e)
             _usage.record_failure(reason)
             return SupportCenterResult(
                 status="unavailable",
                 technical_reason=reason,
-                provider="gemini",
+                provider="groq",
                 usage=_usage.snapshot(),
             )
 
@@ -735,11 +732,7 @@ def ask_support_center(
     )
 
     try:
-        # JSON mode + strict backend schema validation.  Native structured
-        # output is intentionally NOT requested here: Gemini rejects Pydantic
-        # defaults in response schemas, and the Support Center already
-        # validates every field + citation on our side (schema validation is
-        # the safety boundary, not the provider's).
+        # Validate every field and citation on the server after JSON generation.
         raw = provider.complete_json(
             prompt=user,
             system=system,
@@ -749,13 +742,13 @@ def ask_support_center(
     except Exception as e:
         latency_ms = int((time.time() - start) * 1000)
         reason = _classify_failure(e)
-        logger.warning("Support Center Gemini call failed (%s) after %dms", reason, latency_ms)
+        logger.warning("Support Center Groq call failed (%s) after %dms", reason, latency_ms)
         _usage.record_failure(reason)
         return SupportCenterResult(
             status="failed" if "malformed" in reason else "unavailable",
             technical_reason=reason,
             latency_ms=latency_ms,
-            provider=p_info.get("provider", "gemini"),
+            provider=p_info.get("provider", "groq"),
             model=p_info.get("model", ""),
             usage=_usage.snapshot(),
         )
@@ -770,14 +763,14 @@ def ask_support_center(
             parsed = SupportCenterAnswer(**_coerce(raw))
     except Exception as e:
         latency_ms = int((time.time() - start) * 1000)
-        reason = f"malformed Gemini output: {type(e).__name__}"
+        reason = f"malformed Groq output: {type(e).__name__}"
         logger.warning("Support Center schema validation failed: %s", reason)
         _usage.record_failure(reason)
         return SupportCenterResult(
             status="failed",
             technical_reason=reason,
             latency_ms=latency_ms,
-            provider=p_info.get("provider", "gemini"),
+            provider=p_info.get("provider", "groq"),
             model=p_info.get("model", ""),
             usage=_usage.snapshot(),
         )
@@ -797,7 +790,7 @@ def ask_support_center(
         status="available",
         answer=answer,
         latency_ms=latency_ms,
-        provider=p_info.get("provider", "gemini"),
+        provider=p_info.get("provider", "groq"),
         model=p_info.get("model", ""),
         unsupported_citations=unsupported,
         usage=_usage.snapshot(),

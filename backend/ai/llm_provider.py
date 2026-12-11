@@ -1,11 +1,4 @@
-"""Abstract LLM provider interface with pluggable backends.
-
-Priority order for auto-selection:
-1. Ollama (local, free, no API key)
-2. Groq (cloud, fast, requires GROQ_API_KEY)
-3. Gemini (cloud, requires GEMINI_API_KEY)
-4. OpenRouter (cloud, requires OPENROUTER_API_KEY)
-5. Anthropic Claude (requires ANTHROPIC_API_KEY)
+"""Groq runtime provider and standalone adapters for provider benchmarks.
 
 Usage:
     provider = get_provider()
@@ -1531,142 +1524,21 @@ def classify_provider_error(error: Exception) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Production provider selection
-# ---------------------------------------------------------------------------
-
-def is_production() -> bool:
-    """Detect if running in Vercel / production environment."""
-    return (
-        os.environ.get("VERCEL") is not None
-        or bool(os.environ.get("PRODUCTION_PROVIDER", "").strip())
-        or os.environ.get("ENV", "").lower() in ("production", "prod")
-        or os.environ.get("ENVIRONMENT", "").lower() in ("production", "prod")
-    )
-
-
-# ---------------------------------------------------------------------------
-# Factory
+# Runtime provider selection
 # ---------------------------------------------------------------------------
 
 _provider_instance: Optional[LLMProvider] = None
 
 
 def get_provider() -> LLMProvider:
-    """Auto-select and cache the best available provider.
-
-    In production (Vercel): uses explicit PRODUCTION_PROVIDER or falls
-    through to Groq (cloud) > Gemini (cloud) > OpenRouter > Anthropic.
-    NEVER attempts localhost Ollama in production.
-
-    In development: Ollama (local/free) > Groq > Gemini > OpenRouter > Anthropic.
-    """
+    """Return the configured Groq provider for application requests."""
     global _provider_instance
-    if _provider_instance is not None:
-        return _provider_instance
-
-    # --- Production mode: explicit provider, no localhost Ollama ---
-    if is_production():
-        prod_provider = _env_value("PRODUCTION_PROVIDER", "groq")
-        logger.info("Production mode: PRODUCTION_PROVIDER=%s", prod_provider)
-
-        if prod_provider == "groq":
-            groq_key = os.environ.get("GROQ_API_KEY", "")
-            groq_model = _env_value("GROQ_MODEL", "openai/gpt-oss-120b")
-            groq = GroqProvider(api_key=groq_key, model=groq_model)
-            if groq.is_available():
-                _provider_instance = groq
-                return _provider_instance
-            raise EnvironmentError(
-                "Production provider 'groq' configured but GROQ_API_KEY not set."
-            )
-
-        elif prod_provider == "gemini":
-            gemini_key = os.environ.get("GEMINI_API_KEY", "")
-            gemini_model = _env_value("GEMINI_MODEL", "gemini-2.5-flash")
-            gemini = GeminiProvider(api_key=gemini_key, model=gemini_model)
-            if gemini.is_available():
-                _provider_instance = gemini
-                return _provider_instance
-            raise EnvironmentError(
-                "Production provider 'gemini' configured but GEMINI_API_KEY not set."
-            )
-
-        elif prod_provider == "ollama":
-            raise EnvironmentError(
-                "PRODUCTION_PROVIDER=ollama is not allowed. "
-                "Ollama is intentionally local-only and not part of "
-                "Vercel production deployment."
-            )
-
-        else:
-            raise EnvironmentError(
-                f"Unknown PRODUCTION_PROVIDER: {prod_provider}. "
-                "Valid options: groq, gemini"
-            )
-
-    # --- Development mode: try providers in priority order ---
-    # 1. Ollama (local, free, no API key)
-    model_name = _env_value("OLLAMA_MODEL", "qwen3.5:latest")
-    base_url = _env_value("OLLAMA_BASE_URL", "http://localhost:11434")
-    ollama = OllamaProvider(base_url=base_url, model=model_name)
-    if ollama.is_available():
-        logger.info("Using Ollama provider (model=%s) [development only]", model_name)
-        _provider_instance = ollama
-        return _provider_instance
-
-    # 2. Groq (cloud, fast, requires GROQ_API_KEY)
-    groq_key = os.environ.get("GROQ_API_KEY", "")
-    if groq_key:
-        groq_model = _env_value("GROQ_MODEL", "openai/gpt-oss-120b")
-        groq = GroqProvider(api_key=groq_key, model=groq_model)
-        if groq.is_available():
-            logger.info("Using Groq provider (model=%s)", groq_model)
-            _provider_instance = groq
-            return _provider_instance
-
-    # 3. Gemini (cloud, requires GEMINI_API_KEY)
-    gemini_key = os.environ.get("GEMINI_API_KEY", "")
-    if gemini_key:
-        gemini_model = _env_value("GEMINI_MODEL", "gemini-2.5-flash")
-        gemini = GeminiProvider(api_key=gemini_key, model=gemini_model)
-        if gemini.is_available():
-            logger.info("Using Gemini provider (model=%s)", gemini_model)
-            _provider_instance = gemini
-            return _provider_instance
-
-    # 4. OpenRouter (cloud, requires OPENROUTER_API_KEY)
-    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "")
-    if openrouter_key:
-        openrouter_model = _env_value("OPENROUTER_MODEL", "google/gemma-4-31b-it:free")
-        openrouter_url = _env_value("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
-        openrouter = OpenRouterProvider(
-            api_key=openrouter_key,
-            model=openrouter_model,
-            base_url=openrouter_url,
-        )
-        logger.info("Using OpenRouter provider (model=%s)", openrouter_model)
-        _provider_instance = openrouter
-        return _provider_instance
-
-    # 5. Anthropic (cloud, requires ANTHROPIC_API_KEY)
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        anthropic_model = _env_value("ANTHROPIC_MODEL", "claude-sonnet-4-20250514")
-        claude = AnthropicProvider(model=anthropic_model)
-        if claude.is_available():
-            logger.info("Using Anthropic provider (model=%s)", anthropic_model)
-            _provider_instance = claude
-            return _provider_instance
-
-    # Nothing available
-    raise EnvironmentError(
-        "No LLM provider available. Either:\n"
-        "  1. Start Ollama with a model: ollama serve && ollama pull qwen3.5\n"
-        "  2. Set GROQ_API_KEY environment variable (recommended for production).\n"
-        "  3. Set GEMINI_API_KEY environment variable.\n"
-        "  4. Set OPENROUTER_API_KEY environment variable.\n"
-        "  5. Set ANTHROPIC_API_KEY environment variable.\n"
-        "Use seeded demo data for offline operation."
-    )
+    if _provider_instance is None:
+        provider = get_provider_by_name("groq")
+        if not provider.is_available():
+            raise EnvironmentError("GROQ_API_KEY not set. Configure Groq to enable AI analysis.")
+        _provider_instance = provider
+    return _provider_instance
 
 
 def _env_value(name: str, default: str = "") -> str:
@@ -1688,7 +1560,7 @@ def get_provider_by_name(name: str) -> LLMProvider:
         base_url = _env_value("OLLAMA_BASE_URL", "http://localhost:11434")
         return OllamaProvider(base_url=base_url, model=model_name)
     elif name == "groq":
-        groq_key = os.environ.get("GROQ_API_KEY", "")
+        groq_key = os.environ.get("GROQ_API_KEY", "").strip()
         groq_model = _env_value("GROQ_MODEL", "openai/gpt-oss-120b")
         return GroqProvider(api_key=groq_key, model=groq_model)
     elif name == "gemini":

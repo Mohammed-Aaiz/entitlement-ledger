@@ -228,7 +228,7 @@ export const api = {
   getReconciliationDashboard: () =>
     requestJSON<ReconciliationDashboard>('/reconciliation/dashboard'),
 
-  // Gemini Finance Support Center
+  // Groq Finance Support Center
   getSupportStatus: () =>
     requestJSON<SupportStatus>('/reconciliation/support/status'),
   getSupportModes: () =>

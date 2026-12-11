@@ -899,29 +899,29 @@ async def run_agent(
     phase1_fatal = state.stop_reason in _PHASE1_FATAL
 
     # =========================================================================
-    # PHASE 1.5: GEMINI EVIDENCE INTELLIGENCE (conditional)
+    # PHASE 1.5: DEEP EVIDENCE ANALYSIS (conditional)
     # =========================================================================
-    gemini_evidence = None
-    gemini_needed = False
+    deep_evidence = None
+    deep_evidence_needed = False
     if analysis_result is None and not phase1_fatal and not use_mock:
-        from ai.evidence_intelligence import needs_deep_evidence_analysis, analyze_evidence_with_gemini
+        from ai.evidence_intelligence import needs_deep_evidence_analysis, analyze_deep_evidence
         if needs_deep_evidence_analysis(evidence_records):
-            gemini_needed = True
-            logger.info("Agent run %s: invoking Gemini for deep evidence analysis", state.run_id)
+            deep_evidence_needed = True
+            logger.info("Agent run %s: invoking Groq for deep evidence analysis", state.run_id)
             try:
-                gemini_evidence = await analyze_evidence_with_gemini(
+                deep_evidence = await analyze_deep_evidence(
                     evidence_records, tenant_id=tenant_id,
                 )
                 state.tools_called.append({
-                    "tool": "gemini_evidence_analysis",
+                    "tool": "deep_evidence_analysis",
                     "args": {"record_count": len(evidence_records)},
-                    "result_found": bool(gemini_evidence.facts),
+                    "result_found": bool(deep_evidence.facts),
                     "result_keys": ["facts", "contradictions", "confidence"],
                     "duration_ms": 0,
                 })
             except Exception as e:
-                logger.warning("Gemini evidence analysis failed: %s", str(e))
-                gemini_evidence = None
+                logger.warning("Groq evidence analysis failed: %s", str(e))
+                deep_evidence = None
 
     # =========================================================================
     # PHASE 2: FINAL ANALYSIS (strict JSON schema)
@@ -933,10 +933,10 @@ async def run_agent(
             evidence_records=evidence_records,
             agent_summary=analysis_context,
         )
-        # Append Gemini evidence findings if available
-        if gemini_evidence and gemini_evidence.facts:
-            compact_ctx += f"\n\nGemini deep analysis ({len(gemini_evidence.facts)} facts):\n"
-            compact_ctx += json.dumps(gemini_evidence.to_dict(), indent=2)[:2000]
+        # Append Groq evidence findings if available
+        if deep_evidence and deep_evidence.facts:
+            compact_ctx += f"\n\nGroq deep analysis ({len(deep_evidence.facts)} facts):\n"
+            compact_ctx += json.dumps(deep_evidence.to_dict(), indent=2)[:2000]
         analysis_result = await _run_analysis_phase(
             conversation=conversation,
             analysis_context=compact_ctx,
@@ -988,8 +988,8 @@ async def run_agent(
         "extracted_facts": extracted_facts,
         "evidence_ids_examined": state.evidence_ids_examined,
         "tool_calls": tool_call_count,
-        "gemini_needed": gemini_needed,
-        "gemini_available": gemini_evidence is not None and bool(gemini_evidence.facts),
+        "deep_evidence_needed": deep_evidence_needed,
+        "deep_evidence_available": deep_evidence is not None and bool(deep_evidence.facts),
     }
 
 
