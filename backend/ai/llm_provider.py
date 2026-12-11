@@ -1536,7 +1536,7 @@ def get_provider() -> LLMProvider:
     if _provider_instance is None:
         provider = get_provider_by_name("groq")
         if not provider.is_available():
-            raise EnvironmentError("GROQ_API_KEY not set. Configure Groq to enable AI analysis.")
+            raise EnvironmentError("No LLM provider available. GROQ_API_KEY not set.")
         _provider_instance = provider
     return _provider_instance
 

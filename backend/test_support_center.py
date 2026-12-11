@@ -128,7 +128,7 @@ class _FakeDB:
         # 1. Counters
         if s.startswith("SELECT COUNT(*)") and "reconciliation_runs" in s:
             return _FakeCursor([{"cnt": 1}])
-        if s.startswith("SELECT COUNT(*)") and "ai_invoked = 1" in s:
+        if s.startswith("SELECT COUNT(*)") and "ai_invoked = TRUE" in s:
             return _FakeCursor([{"cnt": 5}])
         if s.startswith("SELECT COUNT(*)") and "classification != 'MATCHED'" in s:
             return _FakeCursor([{"cnt": 20}])

@@ -176,19 +176,6 @@ async def run_scenario(scenario_id: str, user: CurrentUser = Depends(get_current
 
     db = await get_db()
     try:
-        # Check if AI is available
-        if not is_ai_available():
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "status": "error",
-                    "scenario_id": scenario_id,
-                    "error": "No LLM provider available",
-                    "message": "Set GROQ_API_KEY to enable AI analysis.",
-                    "fallback": "Configure an LLM provider to enable AI analysis.",
-                },
-            )
-
         # Check scenario exists in database
         cursor = await db.execute("SELECT * FROM scenarios WHERE scenario_id = ?", (scenario_id,))
         scenario = await cursor.fetchone()
@@ -364,6 +351,18 @@ async def run_scenario(scenario_id: str, user: CurrentUser = Depends(get_current
                     "scenario_id": scenario_id,
                     "error": "No evidence available",
                     "message": "No evidence records found for this tenant. Create evidence from Razorpay events or user uploads before running analysis.",
+                },
+            )
+
+        if not is_ai_available():
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "status": "error",
+                    "scenario_id": scenario_id,
+                    "error": "No LLM provider available",
+                    "message": "Set GROQ_API_KEY to enable AI analysis.",
+                    "fallback": "Configure an LLM provider to enable AI analysis.",
                 },
             )
 
