@@ -158,7 +158,7 @@ async def get_dashboard_metrics(db, tenant_id: str) -> dict:
 
     cursor = await db.execute(
         "SELECT COUNT(*) as cnt FROM reconciliation_cases "
-        "WHERE tenant_id = ? AND ai_invoked = 1",
+        "WHERE tenant_id = ? AND ai_invoked = TRUE",
         (tenant_id,),
     )
     ai_cases = (await cursor.fetchone())["cnt"]
@@ -171,7 +171,7 @@ async def get_dashboard_metrics(db, tenant_id: str) -> dict:
         "review_required": counts.get("REVIEW_REQUIRED", 0),
         "exceptions": counts.get("EXCEPTION", 0),
         "unresolved_exceptions": unresolved,
-        "total_variance_paise": total_variance,
+        "total_variance_paise": int(total_variance),
         "ai_invoked_cases": ai_cases,
         "ai_invocation_rate": (ai_cases / total_cases) if total_cases else 0.0,
     }
@@ -318,7 +318,7 @@ async def search_cases(db, tenant_id: str, query: str, limit: int = _MAX_LIST) -
     cursor = await db.execute(
         "SELECT * FROM reconciliation_cases WHERE tenant_id = ? "
         "AND (payment_id LIKE ? OR case_id LIKE ? OR explanation LIKE ? OR "
-        "exception_codes LIKE ?) ORDER BY created_at DESC LIMIT ?",
+        "CAST(exception_codes AS TEXT) LIKE ?) ORDER BY created_at DESC LIMIT ?",
         (tenant_id, q, q, q, q, limit),
     )
     rows = await cursor.fetchall()
