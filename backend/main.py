@@ -24,14 +24,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+# Load configuration before importing modules that read it at import time.
+_backend_dir = Path(__file__).parent
+load_dotenv(_backend_dir / ".env")
+
 from database import init_db, get_db, log_audit, close_db, check_db_health
 from rate_limit import RateLimitMiddleware
-
-# Load .env
-_backend_dir = Path(__file__).parent
-_dotenv_path = _backend_dir / ".env"
-if _dotenv_path.exists():
-    load_dotenv(_dotenv_path)
 
 logger = logging.getLogger(__name__)
 

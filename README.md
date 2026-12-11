@@ -6,51 +6,53 @@ A financial decision-provenance system for marketplace finance teams. Reconstruc
 
 ## Quick Start
 
-### Local Development
+### Local demo on Windows
 
-1. **Start Ollama** (local AI provider — free, no API key):
-   ```bash
-   ollama serve
-   ollama pull qwen3.5
-   ```
+Use Python 3.11 and Node.js 22. Open two PowerShell terminals from the repository root.
 
-2. **Start Backend**:
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   python run.py
-   # API: http://localhost:8000
-   # Swagger: http://localhost:8000/docs
-   ```
+```powershell
+cd backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run.py --demo
+```
 
-3. **Start Frontend**:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   # App: http://localhost:5173
-   ```
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
 
-4. **Optional: Configure Razorpay Test Mode**:
-   ```bash
-   cp .env.example .env
-   # Edit .env and add:
-   # RAZORPAY_KEY_ID=rzp_test_...
-   # RAZORPAY_KEY_SECRET=...
-   # RAZORPAY_WEBHOOK_SECRET=...
-   ```
+Open [the app](http://localhost:5173) and sign in with `admin@demo.ledger` and `demo1234`. The [API docs](http://localhost:8000/docs) and [readiness check](http://localhost:8000/ready) are on port `8000`.
 
-5. **Use Local Webhook Simulator** (when no public HTTPS endpoint):
-   - Open the Razorpay Events page in the app
-   - Click "Simulate" to send test events through the ingestion pipeline
-   - Or call `POST /api/webhooks/razorpay/simulate` directly
+The demo writes to `backend/entitlement_demo.db`. The seeded decisions, audit trail, Defense Packet exports, reconciliation demo, and Razorpay event simulator work without external credentials. In **Razorpay Events**, simulate a payment and then process it to create a ledger decision. In **Finance Control Room**, run the demo dataset and open an exception to inspect its evidence.
+
+### Optional local AI
+
+Start Ollama if it is not already running, then pull the default demo model from another terminal.
+
+```powershell
+ollama serve
+```
+
+```powershell
+ollama pull qwen3.5:2b
+```
+
+With the model installed, the demo can send evidence to Ollama for scenario and decision analysis. Set `OLLAMA_MODEL` in the backend terminal before starting `run.py --demo` to use another installed model. The separate Finance Support Center uses `GEMINI_API_KEY` in configured mode (`python run.py`).
+
+### Optional Razorpay Test Mode
+
+Create `backend/.env` from `backend/.env.example` if needed. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`, then run `python run.py` from `backend` using the virtual environment. Razorpay needs a public HTTPS endpoint for webhook delivery. Use `/api/webhooks/razorpay` as the webhook path.
 
 ### Tests
 
-```bash
+```powershell
 cd backend
-python -m pytest -v  # 104 tests, all offline
+.\.venv\Scripts\python.exe -m pytest -q
 ```
+
+From `frontend`, run `npm.cmd run build` and `npm.cmd run lint`.
 
 ## Architecture
 
@@ -65,14 +67,14 @@ Backend (Python/FastAPI/SQLite)
 ├── routes.py            # Core API endpoints
 ├── razorpay_routes.py   # Webhook ingestion + simulator + events API
 ├── razorpay_client.py   # Minimal Razorpay REST client
-├── razorpay_events.py   # In-memory event store (idempotent)
+├── razorpay_events.py   # Persisted event store (idempotent)
 ├── ai/
 │   ├── llm_provider.py  # Abstract LLM interface (Ollama/Claude)
 │   ├── extraction.py    # Evidence extraction via LLM
 │   ├── reasoning.py     # Claim reasoning via LLM
 │   ├── pipeline.py      # Full AI pipeline orchestrator
 │   └── test_mocks.py    # Mock responses for offline tests
-└── tests/               # 104 tests across 3 files
+└── test_*.py            # Offline backend test suite
 
 Frontend (React/TypeScript/Vite/Tailwind)
 └── src/
@@ -93,7 +95,7 @@ Frontend (React/TypeScript/Vite/Tailwind)
 
 4. **Defense Packet** — Complete evidence package for dispute resolution including financial breakdown, all evidence, applicable policies, and integrity verification.
 
-5. **Pluggable LLM providers** — Ollama (local/free) is the default. Anthropic Claude is optional. No API key required for demo.
+5. **Pluggable LLM providers** — The demo uses local Ollama. Configured environments can use the cloud providers listed in `backend/.env.example`.
 
 6. **Razorpay as evidence source** — Webhook events become financial evidence records. The AI interprets them alongside operational evidence.
 
@@ -180,13 +182,13 @@ GET /api/decisions/{decision_id}
 |---|---|---|
 | **Source** | Real Razorpay Test Mode | `POST /api/webhooks/razorpay/simulate` |
 | **Requires** | Public HTTPS endpoint + credentials | Nothing |
-| **Signature** | Verified via RAZORPAY_WEBHOOK_SECRET | N/A (rejected if no secret) |
+| **Signature** | Verified via `RAZORPAY_WEBHOOK_SECRET` | No signature required |
 | **Use case** | Production integration | Development, demo, hackathon |
 | **Endpoint** | `POST /api/webhooks/razorpay` | `POST /api/webhooks/razorpay/simulate` |
 
 ## Environment Variables
 
-See `.env.example` for all configuration options. Key variables:
+See `backend/.env.example` for all configuration options. Key variables:
 
 - `OLLAMA_MODEL` — LLM model name (default: `qwen3.5:latest`)
 - `OLLAMA_BASE_URL` — Ollama server URL (default: `http://localhost:11434`)

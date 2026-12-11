@@ -854,8 +854,10 @@ class TestVercelSafety:
         with patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=False):
             assert is_production() is True
 
-        with patch.dict(os.environ, {}, clear=True):
-            # No production indicators
+        with patch.dict(os.environ, {"ENV": "production"}, clear=True):
+            assert is_production() is True
+
+        with patch.dict(os.environ, {"ENV": "development", "PRODUCTION_PROVIDER": ""}, clear=True):
             assert is_production() is False
 
     def test_get_provider_by_name(self):

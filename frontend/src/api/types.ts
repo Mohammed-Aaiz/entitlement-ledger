@@ -51,6 +51,11 @@ export interface Scenario {
   status: string;
 }
 
+export interface ScenarioRunResult {
+  decision_id: string;
+  message: string;
+}
+
 export interface DefensePacket {
   decision: Decision;
   financial_breakdown: {

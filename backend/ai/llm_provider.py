@@ -1538,7 +1538,8 @@ def is_production() -> bool:
     """Detect if running in Vercel / production environment."""
     return (
         os.environ.get("VERCEL") is not None
-        or os.environ.get("PRODUCTION_PROVIDER") is not None
+        or bool(os.environ.get("PRODUCTION_PROVIDER", "").strip())
+        or os.environ.get("ENV", "").lower() in ("production", "prod")
         or os.environ.get("ENVIRONMENT", "").lower() in ("production", "prod")
     )
 
@@ -1565,7 +1566,7 @@ def get_provider() -> LLMProvider:
 
     # --- Production mode: explicit provider, no localhost Ollama ---
     if is_production():
-        prod_provider = os.environ.get("PRODUCTION_PROVIDER", "groq")
+        prod_provider = _env_value("PRODUCTION_PROVIDER", "groq")
         logger.info("Production mode: PRODUCTION_PROVIDER=%s", prod_provider)
 
         if prod_provider == "groq":

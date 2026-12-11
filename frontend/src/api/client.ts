@@ -4,6 +4,7 @@ import type {
   Policy,
   VerificationResult,
   Scenario,
+  ScenarioRunResult,
   DefensePacket,
   DashboardStats,
   SellerDecisions,
@@ -99,7 +100,7 @@ async function requestJSON<T>(
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
-    } catch (err) {
+    } catch {
       // Network failure — retryable with backoff when we have attempts left.
       if (attempt < MAX_RETRIES) {
         attempt += 1;
@@ -166,7 +167,7 @@ export const api = {
 
   // Scenarios
   getScenarios: () => requestJSON<Scenario[]>('/scenarios'),
-  runScenario: (id: string) => requestJSON(`/scenarios/${id}/run`, { method: 'POST', body: {} }),
+  runScenario: (id: string) => requestJSON<ScenarioRunResult>(`/scenarios/${id}/run`, { method: 'POST' }),
 
   // Analyze Decision
   analyzeDecision: (data: {

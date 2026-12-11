@@ -35,33 +35,15 @@ export default function Scenarios() {
   const handleRun = async (id: string) => {
     setRuns((p) => ({ ...p, [id]: { status: 'running' } }));
     try {
-      const r = await fetch(`/api/scenarios/${id}/run`, { method: 'POST' });
-      const d = await r.json();
-      // FastAPI HTTPException wraps detail in {detail: {...}}
-      const body = d.detail && typeof d.detail === 'object' ? d.detail : d;
-      if (body.status === 'completed') {
-        setRuns((p) => ({ ...p, [id]: { status: 'completed', message: body.message, decision_id: body.decision_id } }));
-        api.getScenarios().then(setScenarios).catch(() => {});
-      } else {
-        // Detect Ollama connection failure
-        const msg = body.message || body.error || '';
-        const isOllamaError = msg.toLowerCase().includes('ollama') || msg.toLowerCase().includes('llm') || msg.toLowerCase().includes('model') || msg.toLowerCase().includes('connection');
-        setRuns((p) => ({
-          ...p,
-          [id]: {
-            status: 'error',
-            message: isOllamaError
-              ? `Can't reach the local model — start Ollama and try again. (${msg})`
-              : msg || 'Pipeline unavailable',
-          },
-        }));
-      }
+      const result = await api.runScenario(id);
+      setRuns((p) => ({ ...p, [id]: { status: 'completed', message: result.message, decision_id: result.decision_id } }));
+      api.getScenarios().then(setScenarios).catch(() => {});
     } catch (e) {
       setRuns((p) => ({
         ...p,
         [id]: {
           status: 'error',
-          message: e instanceof Error ? `Can't reach the local model — start Ollama and try again. (${e.message})` : 'Request failed',
+          message: e instanceof Error ? e.message : 'Request failed',
         },
       }));
     }

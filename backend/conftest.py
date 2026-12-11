@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 # Use a test database
+os.environ["DATABASE_URL"] = ""
 os.environ["EL_DB_PATH"] = str(Path(__file__).parent / "test_entitlement.db")
 os.environ["SEED_DATA"] = "true"
 os.environ["ENV"] = "development"
@@ -26,8 +27,13 @@ import database
 from auth import create_access_token, hash_password
 
 
+@pytest.fixture(scope="session")
+def demo_password_hash():
+    return hash_password("test1234")
+
+
 @pytest.fixture(autouse=True)
-def fresh_db():
+def fresh_db(demo_password_hash):
     """Create a fresh database before each test and clean up after."""
     import asyncio
 
@@ -41,7 +47,7 @@ def fresh_db():
     loop.run_until_complete(database.init_db())
 
     # Seed demo data
-    loop.run_until_complete(_seed_test_data())
+    loop.run_until_complete(_seed_test_data(demo_password_hash))
     loop.close()
 
     yield
@@ -51,15 +57,13 @@ def fresh_db():
         os.remove(db_path)
 
 
-async def _seed_test_data():
+async def _seed_test_data(demo_password_hash):
     """Seed the test database with demo tenant, user, policies, evidence, decisions."""
     import hashlib
     from seed_data import (
         POLICY_RECORDS, EVIDENCE_RECORDS,
         get_all_decisions,
     )
-    from auth import hash_password
-
     db = await database.get_db()
     try:
         # Create demo tenant
@@ -69,12 +73,11 @@ async def _seed_test_data():
         )
 
         # Create demo admin user (password: "test1234")
-        demo_hash = hash_password("test1234")
         now = datetime.utcnow().isoformat()
         await db.execute(
             "INSERT OR IGNORE INTO users (user_id, email, password_hash, display_name, role, tenant_id, created_at, is_active) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            ("usr_test_admin", "test@demo.ledger", demo_hash, "Test Admin", "admin", "demo", now, True),
+            ("usr_test_admin", "test@demo.ledger", demo_password_hash, "Test Admin", "admin", "demo", now, True),
         )
 
         # Load policies
