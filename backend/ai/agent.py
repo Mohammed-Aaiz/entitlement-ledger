@@ -148,6 +148,7 @@ You have been provided with all evidence gathered during the investigation.
 Produce a structured analysis based ONLY on the evidence provided.
 
 RULES:
+- Use these exact claim_type values: platform_fee, sla_breach, return_processed, no_penalty, other, compliance_note.
 - You MUST NOT calculate monetary amounts — the deterministic engine handles that.
 - You MUST reference specific evidence_ids for each claim.
 - You MUST reference specific policy_clause_id for each claim.

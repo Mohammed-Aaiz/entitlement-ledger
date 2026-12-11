@@ -433,25 +433,10 @@ async def run_scenario(scenario_id: str, user: CurrentUser = Depends(get_current
                 prev_decision_hash=prev_hash,
                 use_mock=False,
                 agent_result=agent_result,
+                tenant_id=user.tenant_id,
             )
 
             decision = result["decision"]
-            decision["tenant_id"] = user.tenant_id
-
-            # Fix the analysis_fingerprint: the pipeline computes it with
-            # tenant_id="" because it doesn't have access to the tenant.
-            # Recompute with the actual tenant_id so idempotency checks
-            # will match.
-            mo = decision.get("model_output", {})
-            if isinstance(mo, dict) and mo.get("analysis_fingerprint"):
-                mo["analysis_fingerprint"] = compute_analysis_fingerprint(
-                    tenant_id=user.tenant_id,
-                    scenario_id=scenario_id,
-                    evidence_ids=sorted(
-                        [ev["evidence_id"] for ev in evidence_records]
-                    ),
-                    policy_ids=sorted(p["policy_id"] for p in policy_records),
-                )
 
             # Persist decision
             await db.execute(

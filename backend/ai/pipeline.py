@@ -532,6 +532,8 @@ def run_pipeline(
     prev_decision_hash: str = "genesis",
     use_mock: bool = False,
     agent_result: dict | None = None,
+    *,
+    tenant_id: str = "",
 ) -> dict:
     """Execute the full AI pipeline for a scenario.
 
@@ -545,6 +547,7 @@ def run_pipeline(
             Finance Controller Agent's structured analysis.  The agent's
             output must contain 'analysis' (claims, classification, etc.)
             and 'extracted_facts'.
+        tenant_id: Tenant used in the analysis fingerprint.
 
     Returns:
         Complete decision dict with hash chain
@@ -800,7 +803,7 @@ def run_pipeline(
         "model_output": {
             "scenario_id": scenario_id,
             "analysis_fingerprint": compute_analysis_fingerprint(
-                tenant_id="",  # tenant_id is set by routes.py after pipeline
+                tenant_id=tenant_id,
                 scenario_id=scenario_id,
                 evidence_ids=available_evidence_ids,
                 policy_ids=available_policy_ids,

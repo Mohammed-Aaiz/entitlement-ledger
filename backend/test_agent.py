@@ -1207,6 +1207,10 @@ class TestAgentEndToEnd:
         # Safe + sufficient cases → APPROVED via deterministic gate
         assert data["decision_status"] in ("APPROVED", "REVIEW_REQUIRED")
 
+        verification = client.get("/api/decisions/verify-all", headers={"Authorization": f"Bearer {token}"})
+        assert verification.status_code == 200
+        assert verification.json()["valid"], verification.json()
+
         # Verify the agent used native tool calling
         assert mock_provider.complete_with_tools.call_count >= 1
 
