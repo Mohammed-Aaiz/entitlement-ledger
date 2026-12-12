@@ -679,31 +679,41 @@ async def verify_decision(decision_id: str, user: CurrentUser = Depends(get_curr
     db = await get_db()
     try:
         cursor = await db.execute(
-            "SELECT * FROM decisions WHERE decision_id = ? AND tenant_id = ?",
-            (decision_id, user.tenant_id),
+            """
+            SELECT d.* FROM decisions AS d
+            JOIN (
+                WITH RECURSIVE chain_ids(decision_id, prev_decision_hash) AS (
+                    SELECT decision_id, prev_decision_hash
+                    FROM decisions WHERE decision_id = ? AND tenant_id = ?
+                    UNION
+                    SELECT parent.decision_id, parent.prev_decision_hash
+                    FROM chain_ids AS child
+                    JOIN decisions AS parent ON parent.decision_hash = child.prev_decision_hash
+                    WHERE parent.tenant_id = ? AND child.prev_decision_hash <> 'genesis'
+                )
+                SELECT decision_id FROM chain_ids
+            ) AS c ON c.decision_id = d.decision_id
+            WHERE d.tenant_id = ?
+            ORDER BY d.decision_id
+            """,
+            (decision_id, user.tenant_id, user.tenant_id, user.tenant_id),
         )
-        target_row = await cursor.fetchone()
-        if not target_row:
+        reachable = [_row_to_decision(row) for row in await cursor.fetchall()]
+        target = next((record for record in reachable if record["decision_id"] == decision_id), None)
+        if target is None:
             raise HTTPException(404, f"Decision {decision_id} not found")
 
-        target = _row_to_decision(target_row)
-
-        # Build chain by following prev_decision_hash links
+        # Follow the fetched links from the target to preserve hash-chain order.
+        by_hash = {}
+        for record in reachable:
+            by_hash.setdefault(record["decision_hash"], record)
         chain = [target]
         current = target
         visited = {target["decision_id"]}
 
         while current.get("prev_decision_hash") and current["prev_decision_hash"] != "genesis":
-            prev_hash = current["prev_decision_hash"]
-            cursor2 = await db.execute(
-                "SELECT * FROM decisions WHERE decision_hash = ? AND tenant_id = ?",
-                (prev_hash, user.tenant_id),
-            )
-            predecessor_row = await cursor2.fetchone()
-            if not predecessor_row:
-                break
-            predecessor = _row_to_decision(predecessor_row)
-            if predecessor["decision_id"] in visited:
+            predecessor = by_hash.get(current["prev_decision_hash"])
+            if predecessor is None or predecessor["decision_id"] in visited:
                 break
             chain.append(predecessor)
             visited.add(predecessor["decision_id"])

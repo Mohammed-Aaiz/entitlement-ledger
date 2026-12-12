@@ -1,5 +1,5 @@
 import { DecisionStatus } from '../components/WorkspaceUI';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, Evidence, VerificationResult, Policy } from '../api/types';
@@ -17,7 +17,7 @@ const chip = (t: string) =>
   `inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${SRC_COLORS[t] || 'bg-white/60 text-stone-600 border border-[var(--border)]'}`;
 
 /* ── Provenance Chain ── */
-function ProvenanceChain({ verified, breakAt }: { verified: boolean; breakAt?: string | null }) {
+function ProvenanceChain({ verification, checking }: { verification?: VerificationResult | null; checking: boolean }) {
   const nodes = [
     { label: 'Decision', sub: 'Financial decision record' },
     { label: 'Policy', sub: 'Versioned clause references' },
@@ -25,8 +25,10 @@ function ProvenanceChain({ verified, breakAt }: { verified: boolean; breakAt?: s
     { label: 'Approval', sub: 'Human reviewer sign-off' },
     {
       label: 'SHA-256',
-      sub: verified ? 'Chain verified' : `Chain broken${breakAt ? ` at ${breakAt}` : ''}`,
-      status: verified ? 'verified' : 'flagged' as const,
+      sub: verification
+        ? (verification.valid ? 'Chain verified' : `Chain broken${verification.break_at ? ` at ${verification.break_at}` : ''}`)
+        : (checking ? 'Checking integrity…' : 'Verification unavailable'),
+      status: verification && (verification.valid ? 'verified' : 'flagged'),
     },
   ];
   return (
@@ -199,51 +201,49 @@ export default function DecisionDetail() {
   const [decision, setDecision] = useState<Decision | null>(null);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [policies, setPolicies] = useState<Policy[]>([]);
-  const [verification, setVerification] = useState<VerificationResult | null>(null);
+  const [verificationRequest, setVerificationRequest] = useState<{ key: string; result: VerificationResult | null }>();
+  const [version, setVersion] = useState(0);
   const [selectedItem, setSelectedItem] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const fetchDecision = useCallback((decisionId: string) => {
-    setLoading(true);
-    Promise.all([
-      api.getDecision(decisionId),
-      api.getDecisionEvidence(decisionId),
-      api.verifyDecision(decisionId),
-      api.getPolicies(),
-    ])
-      .then(([d, e, v, p]) => { setDecision(d); setEvidence(e); setVerification(v); setPolicies(p); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const verificationKey = JSON.stringify([id, version]);
+  const checking = verificationRequest?.key !== verificationKey;
+  const verification = checking ? null : verificationRequest?.result;
 
   useEffect(() => {
     if (!id) return;
+    let active = true;
     setLoading(true);
+    setError(null);
     Promise.all([
       api.getDecision(id),
       api.getDecisionEvidence(id),
-      api.verifyDecision(id),
       api.getPolicies(),
     ])
-      .then(([d, e, v, p]) => { setDecision(d); setEvidence(e); setVerification(v); setPolicies(p); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .then(([d, e, p]) => { if (active) { setDecision(d); setEvidence(e); setPolicies(p); } })
+      .catch((e) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+
+    api.verifyDecision(id)
+      .then(result => { if (active) setVerificationRequest({ key: verificationKey, result }); })
+      .catch(() => { if (active) setVerificationRequest({ key: verificationKey, result: null }); });
+    return () => { active = false; };
+  }, [id, verificationKey]);
 
   const handleApprove = async () => {
     if (!id) return;
     setActionLoading(true); setActionMessage(null);
-    try { await api.approveDecision(id, 'finance_reviewer'); setActionMessage('Decision approved — hash recomputed and appended to chain.'); fetchDecision(id); }
+    try { await api.approveDecision(id, 'finance_reviewer'); setActionMessage('Decision approved — hash recomputed and appended to chain.'); setVersion(value => value + 1); }
     catch { setActionMessage('Failed to approve.'); }
     finally { setActionLoading(false); }
   };
   const handleReject = async () => {
     if (!id) return;
     setActionLoading(true); setActionMessage(null);
-    try { await api.rejectDecision(id, 'finance_reviewer', 'Requires further review'); setActionMessage('Decision rejected.'); fetchDecision(id); }
+    try { await api.rejectDecision(id, 'finance_reviewer', 'Requires further review'); setActionMessage('Decision rejected.'); setVersion(value => value + 1); }
     catch { setActionMessage('Failed to reject.'); }
     finally { setActionLoading(false); }
   };
@@ -601,7 +601,7 @@ export default function DecisionDetail() {
 
         {/* ── RIGHT: Metadata + Provenance + Integrity ── */}
         <div className="space-y-4">
-          <ProvenanceChain verified={verification?.valid ?? true} breakAt={verification?.break_at} />
+          <ProvenanceChain verification={verification} checking={checking} />
 
           <section className="surface p-4">
             <h3 className="section-label mb-2">Decision Metadata</h3>
@@ -658,9 +658,7 @@ export default function DecisionDetail() {
             </div>
           </section>
 
-          {verification && <IntegrityPanel verification={verification} decision={decision} />}              <Link to={`/decisions/${decision.decision_id}/evidence`} className="block rounded-xl border border-[var(--border)] bg-white/60 px-4 py-3 text-center text-xs font-medium text-stone-600 card-smooth hover:border-purple-500/40 hover:text-purple-600">
-            Open full Evidence Viewer →
-          </Link>
+          {verification && <IntegrityPanel verification={verification} decision={decision} />}
         </div>
       </div>
 

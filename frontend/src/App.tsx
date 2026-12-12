@@ -7,6 +7,7 @@ import {
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { BrandMark, PageHeader } from './components/WorkspaceUI';
+import Login from './pages/Login';
 const Home = lazy(() => import('./pages/Home'));
 const DecisionDetail = lazy(() => import('./pages/DecisionDetail'));
 const AuditTrail = lazy(() => import('./pages/AuditTrail'));
@@ -17,7 +18,6 @@ const RazorpayEvents = lazy(() => import('./pages/RazorpayEvents'));
 const Scenarios = lazy(() => import('./pages/Scenarios'));
 const AnalyzeDecision = lazy(() => import('./pages/AnalyzeDecision'));
 const Decisions = lazy(() => import('./pages/Decisions'));
-const Login = lazy(() => import('./pages/Login'));
 const FinanceControlRoom = lazy(() => import('./pages/FinanceControlRoom'));
 const FinanceSupportCenter = lazy(() => import('./pages/FinanceSupportCenter'));
 
@@ -173,12 +173,10 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <Suspense fallback={<p className="workspace-loading" role="status">Loading page…</p>}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/*" element={<ProtectedRoute><AppShell /></ProtectedRoute>} />
           </Routes>
-          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

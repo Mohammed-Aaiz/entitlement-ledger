@@ -76,7 +76,10 @@ export default function Login() {
           </p>
         </div>
       </div>
-      <div className="auth-art" aria-hidden="true"><img src={waveArtwork} alt="" decoding="async" /></div>
+      <picture className="auth-art" aria-hidden="true">
+        <source media="(min-width: 48rem)" srcSet={waveArtwork} />
+        <img alt="" decoding="async" />
+      </picture>
     </main>
   );
 }

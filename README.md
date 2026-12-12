@@ -17,7 +17,7 @@ EntitlementLedger helps marketplace finance teams explain seller settlements. It
 | **Finance support center** | Ask Groq to explain findings supported by reconciliation data. |
 | **Payment events** and **Scenario lab** | Inspect Razorpay events or run prepared settlement cases. |
 
-The responsive interface uses static wave artwork on the overview by default. The WebGL effect loads only when a desktop user chooses **Play waves**. Smaller screens and reduced-motion settings use the static artwork. Screen code loads as you navigate.
+The responsive interface uses static wave artwork on the overview by default. The WebGL effect loads only when a desktop user chooses **Play waves**. Smaller screens and reduced-motion settings use the static artwork. Workspace screens load as you navigate, and decision records render while their integrity check runs.
 
 ## Run the local demo
 
