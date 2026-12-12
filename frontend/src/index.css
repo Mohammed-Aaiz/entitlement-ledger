@@ -334,8 +334,21 @@ select:focus {
 }
 
 .ledger-waves {
-  opacity: 0.64;
-  mask-image: linear-gradient(transparent, black 12%, black 74%, transparent);
+  opacity: 0.72;
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
+.ledger-wave-backdrop {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 65% 42%, #24142e, #110e1c 64%, #090912 100%);
+}
+
+.ledger-wave-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 30rem 13rem at 50% 42%, #110b22d9, transparent);
 }
 
 .ledger-wave-canvas {
@@ -343,7 +356,6 @@ select:focus {
   width: 100%;
   height: 100%;
   visibility: hidden;
-  mask-image: linear-gradient(black 76%, transparent);
 }
 
 .ledger-wave-canvas[data-ready='true'] {
@@ -642,7 +654,8 @@ textarea.workbench-input { resize: vertical; }
   .ledger-login { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.5rem; }
 }
 .landing-shell { background-color: #f8faff; }
-.ledger-hero-title { color: #192047; text-shadow: 0 .045em 0 #dcdaef; }
+.ledger-hero-title { color: #fff; text-shadow: 0 3px 28px #0d0819, 0 .045em 0 #42285c; }
+.ledger-hero-copy { color: #e4dbf0; text-shadow: 0 2px 10px #100919, 0 0 12px #100919; }
 .landing-shell .surface {
   border-color: #dce3f2;
   background: #ffffffea;

@@ -5,6 +5,8 @@ import type { AIStatus, VerificationResult } from '../api/types';
 import waveArtwork from '../assets/ledger-waves.webp';
 
 const FloatingLines = lazy(() => import('../components/react-bits/FloatingLines'));
+const WAVE_COLORS = ['#e945f5', '#ffffff'] as const;
+const ACTIVE_WAVES = ['top', 'middle', 'bottom'] as const;
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -65,10 +67,33 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="relative isolate flex min-h-[82vh] flex-col items-center justify-center px-6 pb-24 pt-10">
-      <div aria-hidden="true" className="ledger-wave-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(48rem,100svh)] overflow-hidden">
+    <div className="relative isolate flex min-h-[82vh] flex-col items-center px-6 pb-24 pt-10">
+      <div aria-hidden="true" className="ledger-wave-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[600px] overflow-hidden">
         <img src={waveArtwork} alt="" decoding="async" className="ledger-waves h-full w-full object-cover" />
-        <Suspense fallback={null}><FloatingLines /></Suspense>
+        <Suspense fallback={null}>
+          <FloatingLines
+            linesGradient={WAVE_COLORS}
+            enabledWaves={ACTIVE_WAVES}
+            lineCount={10}
+            lineDistance={6}
+            bendStrength={-0.5}
+            interactive
+            clickSwirl
+            lineStyle="solid"
+            lineWidth={1}
+            glow={1}
+            brightness={1}
+            animationSpeed={1}
+            amplitude={1}
+            depthOfField={0.5}
+            edgeFade={0}
+            bendRadius={5}
+            parallax
+            parallaxStrength={0.2}
+            intro
+            lightMode={false}
+          />
+        </Suspense>
       </div>
       <div className="pointer-events-none mx-auto w-full max-w-5xl text-center">
         {/* Brand eyebrow */}
@@ -77,7 +102,7 @@ export default function Home() {
           style={{ animationDelay: reducedMotion ? '0ms' : '60ms' }}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500" />
-          <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-700">
             Financial Decision Provenance
           </span>
         </div>
@@ -97,12 +122,12 @@ export default function Home() {
         </h1>
 
         <p
-          className="crossfade-enter mx-auto mt-7 max-w-2xl text-base font-medium leading-relaxed text-stone-600 sm:text-lg"
+          className="crossfade-enter ledger-hero-copy mx-auto mt-7 max-w-2xl text-base font-medium leading-relaxed sm:text-lg"
           style={{ animationDelay: reducedMotion ? '0ms' : '300ms' }}
         >
           AI interprets evidence.
           <br />
-          <span className="font-semibold text-stone-800">Deterministic code calculates money.</span>
+          <span className="font-semibold text-white">Deterministic code calculates money.</span>
           <br />
           The ledger records and verifies the decision.
         </p>
@@ -144,8 +169,8 @@ export default function Home() {
             {verify && (
               <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium backdrop-blur-md ${
                 verify.valid
-                  ? 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-700'
-                  : 'border-red-500/25 bg-red-500/[0.06] text-red-700'
+                  ? 'border-emerald-500/35 bg-emerald-950/90 text-emerald-200'
+                  : 'border-red-500/35 bg-red-950/90 text-red-100'
               }`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${verify.valid ? 'bg-emerald-500' : 'bg-red-500'}`} />
                 Ledger {verify.valid ? 'verified' : 'compromised'} · {verify.checked_count} record{verify.checked_count === 1 ? '' : 's'}
