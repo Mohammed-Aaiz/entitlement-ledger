@@ -3,8 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { DefensePacket as DefensePacketType } from '../api/types';
 import { formatDecisionAmount, formatDateTime, sourceTypeLabel } from '../lib/format';
-import BorderGlow from '../components/react-bits/BorderGlow';
-import { SkeletonCard } from '../App';
+import { SkeletonCard } from '../components/WorkspaceUI';
 
 const SRC_COLORS: Record<string, string> = {
   order: 'bg-sky-500/10 text-sky-700 border border-sky-200',
@@ -89,16 +88,14 @@ export default function DefensePacket() {
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between no-print">
         <div>
-          <div className="flex items-center gap-3">
-            <Link to={`/decisions/${decision.decision_id}`} className="text-xs text-stone-500 hover:text-purple-600 transition-colors">← Decision</Link>
-            <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Defense Packet</h1>
-          </div>
+          <Link to={`/decisions/${decision.decision_id}`} className="workspace-link mb-2">← Decision</Link>
+          <h1>Defense packet</h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-stone-600">
             Complete audit package for <span className="font-mono text-purple-600">{decision.decision_id}</span> — evidence,
             policies, authority and integrity in one exportable record.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
             integrity.valid
               ? 'border-[#4ADE80]/30 bg-emerald-500/[0.06] text-emerald-600'
@@ -119,16 +116,8 @@ export default function DefensePacket() {
         </div>
       </div>
 
-      {/* ── Summary card with BorderGlow ── */}
-      <BorderGlow
-        backgroundColor="#120F17"
-        borderRadius={14}
-        glowRadius={28}
-        glowIntensity={0.65}
-        glowColor={validationOk ? '42, 65, 55' : '355, 70, 62'}
-        colors={validationOk ? ['#D9A441', '#4B4560', '#0B0A0F'] : ['#F87171', '#3a2020', '#0B0A0F']}
-        animated={false}
-      >
+      {/* ── Summary card ── */}
+      <section className="ledger-accent-card">
         <div className="grid gap-4 p-5 sm:grid-cols-4">
           <div>
             <p className="section-label">Seller</p>
@@ -149,7 +138,7 @@ export default function DefensePacket() {
             </p>
           </div>
         </div>
-      </BorderGlow>
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
         {/* ── Financial Breakdown ── */}

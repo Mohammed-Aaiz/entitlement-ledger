@@ -1,10 +1,10 @@
+import { PageHeader } from '../components/WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, VerificationResult } from '../api/types';
 import { formatDecisionAmount, formatDateTime } from '../lib/format';
-import BorderGlow from '../components/react-bits/BorderGlow';
-import { SkeletonTable } from '../App';
+import { SkeletonTable } from '../components/WorkspaceUI';
 
 function formatTime(iso: string) {
   if (!iso) return '';
@@ -59,13 +59,7 @@ export default function AuditTrail() {
     <div className="space-y-6">
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Audit Trail</h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-stone-600">
-            Tamper-evident settlement records in hash-chain order. Each decision cryptographically references its
-            predecessor — any post-hoc modification breaks verification.
-          </p>
-        </div>
+        <PageHeader title="Audit trail" description="Verify the ledger and inspect decisions in hash-chain order." />
         <button
           type="button" onClick={handleVerify} disabled={verifying}
           className="shrink-0 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-[#0B0A0F] btn-smooth hover:bg-purple-700 disabled:opacity-50"
@@ -76,15 +70,7 @@ export default function AuditTrail() {
 
       {/* ── Chain verification result — the demo moment ── */}
       {chainResult && (
-        <BorderGlow
-          backgroundColor="#120F17"
-          borderRadius={14}
-          glowRadius={32}
-          glowIntensity={0.85}
-          glowColor={chainResult.valid ? '142, 73, 48' : '355, 68, 60'}
-          colors={chainResult.valid ? ['#4ADE80', '#2a3a2e', '#0B0A0F'] : ['#F87171', '#3a2020', '#0B0A0F']}
-          animated={false}
-        >
+        <section className="ledger-accent-card">
           <div className="p-5">
             <div className="flex items-center gap-3">
               <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-lg font-bold verify-transition ${
@@ -107,7 +93,7 @@ export default function AuditTrail() {
               </div>
             </div>
           </div>
-        </BorderGlow>
+        </section>
       )}
 
       {/* ── Hash chain timeline — literal linked nodes ── */}

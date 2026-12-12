@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, Policy, AIStatus } from '../api/types';
 import { formatINR, formatDate } from '../lib/format';
-import { SkeletonCard, SkeletonTable } from '../App';
+import { SkeletonCard, SkeletonTable } from '../components/WorkspaceUI';
 import MagicBento from '../components/react-bits/MagicBento';
 
 import React from 'react';

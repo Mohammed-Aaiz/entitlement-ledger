@@ -1,14 +1,29 @@
 # EntitlementLedger
 
-> "Payments tell you what happened. EntitlementLedger reconstructs why."
+EntitlementLedger helps marketplace finance teams explain seller settlements. It connects each decision to the underlying evidence, policy rules, calculation, and approval history.
 
-A financial decision-provenance system for marketplace finance teams. Reconstructs the evidence, policy, and approval chain behind seller financial decisions.
+[Open the workspace](https://entitlement-ledger-9ypk.vercel.app/) · [API reference](https://entitlement-ledger.vercel.app/docs)
 
-## Quick Start
+## What you can do
 
-### Local demo on Windows
+| Workspace | Use it to |
+| --- | --- |
+| **Overview** | Open a recent decision, check Groq availability, or jump to a finance tool. |
+| **Decisions** | Search across the ledger by decision or seller ID, filter by review status, and inspect deductions and supporting evidence. |
+| **New decision** | Prepare a settlement draft using Groq analysis or manual review. |
+| **Audit trail** | Verify the hash chain and inspect the records in chain order. |
+| **Defense packet** | Export the calculation, evidence, policy references, and integrity result as PDF or JSON from a decision. |
+| **Finance control room** | Run reconciliation and investigate exceptions using their calculation and evidence. |
+| **Finance support center** | Ask Groq to explain findings supported by reconciliation data. |
+| **Payment events** and **Scenario lab** | Inspect Razorpay events or run prepared settlement cases. |
 
-Use Python 3.11 and Node.js 22. Open two PowerShell terminals from the repository root.
+The responsive interface uses static wave artwork on the overview by default. The WebGL effect loads only when a desktop user chooses **Play waves**. Smaller screens and reduced-motion settings use the static artwork. Screen code loads as you navigate.
+
+## Run the local demo
+
+Install Python 3.11 and Node.js 22.12 or newer. Start the API and frontend in separate terminals.
+
+**API from the repository root on Windows PowerShell**
 
 ```powershell
 cd backend
@@ -17,173 +32,72 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe run.py --demo
 ```
 
+**Frontend from the repository root**
+
 ```powershell
 cd frontend
 npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [the app](http://localhost:5173) and sign in with `admin@demo.ledger` and `demo1234`. The [API docs](http://localhost:8000/docs) and [readiness check](http://localhost:8000/ready) are on port `8000`.
+Open [the local workspace](http://localhost:5173/) and select **Open demo workspace**, or sign in with `admin@demo.ledger` and `demo1234`. The API also exposes [interactive documentation](http://localhost:8000/docs) and a [readiness endpoint](http://localhost:8000/ready).
 
-The demo writes to `backend/entitlement_demo.db`. The seeded decisions, audit trail, Defense Packet exports, reconciliation demo, and Razorpay event simulator work without external credentials. In **Razorpay Events**, simulate a payment and then process it to create a ledger decision. In **Finance Control Room**, run the demo dataset and open an exception to inspect its evidence.
+The demo stores data in `backend/entitlement_demo.db`. Start with **Decisions** to open a seeded record, inspect its evidence, and download its defense packet. Visit **Audit trail** to verify the chain. **Scenario lab**, the reconciliation demo, and the Razorpay simulator work with local demo data.
 
-### Optional Groq AI
+## Create a settlement decision
 
-Set `GROQ_API_KEY` in `backend/.env` to enable decision analysis, AI investigation, and Finance Support. The default model is `openai/gpt-oss-120b`. You can set `GROQ_MODEL` to override it. The Groq key is used by the backend.
+1. Open **New decision** and enter a seller ID and gross amount in rupees, such as `1,250.75`. The form converts the amount to integer paise before sending it.
+2. Attach evidence as text excerpts or JSON records. Use `amount_rupees` for rupees or `amount_paise` for integer paise. Match the `order_id` across order and delivery records. Include `delay_business_days` for SLA review. For a return, include a processed `refund_id`, the refund amount, and `within_return_window: true`.
+3. Choose **Groq analysis** to extract and cite evidence against the applicable policy, or choose **Manual review** to enter agreed adjustments directly.
+4. Review the resulting calculation, evidence links, and status. The financial engine calculates the final amount before the decision goes to review.
 
-Open **New Decision** to create a draft. Enter gross and any manual adjustments in rupees, such as `1,250.75`. The API receives integer paise and the ledger preserves that precision. Evidence accepts plain text or JSON. In structured evidence use `amount_rupees` for rupees or `amount_paise` for paise. To verify policy deductions, provide `order_id` with order and delivery records, `delay_business_days` for SLA, and the processed `refund_id`, amount, and `within_return_window: true` for a return. Groq extracts and cites evidence. Deterministic checks confirm deductions and persist a draft for review. Manual review is also available without a Groq key.
+For local Groq analysis, add `GROQ_API_KEY` to `backend/.env` and restart the API. The default model is `openai/gpt-oss-120b`. Set `GROQ_MODEL` to select a different Groq model. Manual review and the deterministic reconciliation path work without a Groq key.
 
-### Optional Razorpay Test Mode
+## Razorpay test mode
 
-Create `backend/.env` from `backend/.env.example` if needed. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`, then run `python run.py` from `backend` using the virtual environment. Razorpay needs a public HTTPS endpoint for webhook delivery. Use `/api/webhooks/razorpay` as the webhook path.
+Copy [the backend environment template](backend/.env.example) to `backend/.env`. Configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. Start the API with `python run.py` from the activated backend environment. Point Razorpay at a public HTTPS endpoint with the path `/api/webhooks/razorpay`.
 
-### Tests
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-From `frontend`, run `npm.cmd run build` and `npm.cmd run lint`.
+The webhook handler validates the raw request with HMAC-SHA256. The local simulator tags its records as `local_simulator`. Verified events can become evidence for a ledger decision through **Payment events**.
 
 ## Architecture
 
-```
-Backend (Python/FastAPI/SQLite)
-├── main.py              # FastAPI app with CORS + routers
-├── database.py          # SQLite schema and connection
-├── models.py            # Pydantic request/response models
-├── calculations.py      # Deterministic financial engine
-├── hash_chain.py        # Tamper-evident SHA-256 chain
-├── seed_data.py         # 5 demo scenarios
-├── routes.py            # Core API endpoints
-├── razorpay_routes.py   # Webhook ingestion + simulator + events API
-├── razorpay_client.py   # Minimal Razorpay REST client
-├── razorpay_events.py   # Persisted event store (idempotent)
-├── ai/
-│   ├── llm_provider.py  # Groq runtime provider and benchmark adapters
-│   ├── extraction.py    # Evidence extraction via LLM
-│   ├── reasoning.py     # Claim reasoning via LLM
-│   ├── pipeline.py      # Full AI pipeline orchestrator
-│   └── test_mocks.py    # Mock responses for offline tests
-└── test_*.py            # Offline backend test suite
-
-Frontend (React/TypeScript/Vite/Tailwind)
-└── src/
-    ├── api/             # Types and API client
-    ├── lib/             # Formatting utilities
-    └── pages/           # Dashboard, DecisionDetail, AuditTrail,
-                         # SellerProfile, EvidenceView, DefensePacket,
-                         # RazorpayEvents
+```text
+React + TypeScript + Vite
+  → FastAPI
+    → Evidence extraction and policy reasoning with Groq
+    → Deterministic settlement calculation
+    → Decision record, evidence links, and hash-chain entry
+    → SQLite for the local demo or PostgreSQL with DATABASE_URL
 ```
 
-## Key Design Decisions
+- [Frontend](frontend/) contains the workspace, authentication, and API client. Vite forwards `/api` to port 8000 locally.
+- [Backend](backend/) contains the decision and audit API, financial engine, Razorpay ingestion, and reconciliation workflows.
+- The [Vercel frontend](frontend/vercel.json) forwards `/api` to the deployed [FastAPI project](backend/vercel.json). Keep secrets such as `JWT_SECRET_KEY`, `DATABASE_URL`, and `GROQ_API_KEY` in the backend project environment.
 
-1. **AI does NOT determine amounts** — The LLM extracts facts and claims. Deterministic Python functions calculate all financial amounts.
+### API entry points
 
-2. **Tamper-evident hash chain** — Each decision's hash includes the previous decision's hash. Content canonicalization ensures deterministic hashing.
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/decisions` | List decisions using `q`, `status`, `page`, and `page_size`. |
+| `POST /api/decisions/analyze` | Prepare a settlement draft. |
+| `GET /api/decisions/{id}/evidence` | Fetch source records linked to a decision. |
+| `GET /api/decisions/verify-all` | Verify the tenant's ledger chain. |
+| `GET /api/decisions/{id}/defense-packet` | Fetch the packet as JSON. Append `/pdf` for the PDF. |
+| `GET /api/ai/status` | Check configured analysis availability. |
+| `POST /api/reconciliation/support/ask` | Ask a finance support question. |
+| `POST /api/webhooks/razorpay` | Receive a signed Razorpay event. |
 
-3. **Evidence-linked decisions** — Every deduction links to specific evidence records and policy clauses.
+## Checks
 
-4. **Defense Packet** — Complete evidence package for dispute resolution including financial breakdown, all evidence, applicable policies, and integrity verification.
+Run the backend suite from `backend` and the frontend build and lint from `frontend`.
 
-5. **Groq AI** — Groq handles evidence analysis and finance support. The financial engine remains deterministic.
+```powershell
+# backend
+.\.venv\Scripts\python.exe -m pytest -q
 
-6. **Razorpay as evidence source** — Webhook events become financial evidence records. The AI interprets them alongside operational evidence.
-
-## Scenarios
-
-| # | Name | What It Shows |
-|---|------|--------------|
-| 1 | Return + SLA Breach | Primary: ₹100K → ₹75K with 3 deductions |
-| 2 | Late Delivery | Platform fee + SLA penalty |
-| 3 | Complaint No Penalty | AI determines deduction is NOT justified |
-| 4 | Multiple Decisions | Same seller, different orders |
-| 5 | Tampered Decision | Hash chain integrity detection |
-
-## API Endpoints
-
-### Core
-- `GET /api/stats` — Dashboard statistics
-- `GET /api/decisions` — List all decisions
-- `GET /api/decisions/{id}` — Decision detail
-- `GET /api/decisions/{id}/evidence` — Linked evidence
-- `GET /api/decisions/{id}/verify` — Verify hash chain
-- `GET /api/decisions/{id}/defense-packet` — Defense packet
-- `GET /api/sellers/{id}/decisions` — Seller decision history
-- `POST /api/scenarios/{id}/run` — Run a scenario
-
-### AI
-- `GET /api/ai/status` — Active AI provider info
-
-### Razorpay
-- `POST /api/webhooks/razorpay` — Webhook ingestion (raw-byte HMAC-SHA256 verification)
-- `POST /api/webhooks/razorpay/simulate` — Local webhook simulator
-- `GET /api/razorpay/events` — List stored financial events
-- `GET /api/razorpay/events/{id}` — Get event detail
-- `POST /api/razorpay/events/{id}/process` — Process event into evidence + decision
-- `GET /api/razorpay/connection` — Razorpay configuration status
-- `GET /api/razorpay/status` — Integration status (live/demo)
-
-## Razorpay → Ledger Flow
-
-```
-Razorpay Event (webhook/API/simulator)
-  ↓
-Canonical Event (normalized, source-tagged)
-  ↓
-Evidence Record (deterministic fact extraction)
-  ↓
-Financial Claims (platform fee from policy)
-  ↓
-Deterministic Calculation (gross → deductions → final)
-  ↓
-Decision (with hash chain)
-  ↓
-Audit Trail / Defense Packet
+# frontend
+npm.cmd run build
+npm.cmd run lint
 ```
 
-### Processing a Razorpay Event
-
-```bash
-# 1. Simulate a payment event
-POST /api/webhooks/razorpay/simulate
-{"event_type": "payment.captured", "amount": 100000}
-
-# 2. Process into ledger
-POST /api/razorpay/events/{event_id}/process
-→ creates Evidence + Decision + links to hash chain
-
-# 3. View the decision
-GET /api/decisions/{decision_id}
-→ shows Razorpay source metadata, financial breakdown, hash
-```
-
-### Security
-
-- **Webhook verification**: Raw-byte HMAC-SHA256 with constant-time comparison
-- **Missing secret**: HTTP 503 (webhook rejected, no event created)
-- **Invalid signature**: HTTP 401
-- **Unverified live webhooks**: Cannot be processed into evidence (HTTP 403)
-- **Simulator**: Always tagged `source=local_simulator`, works without credentials
-- **Secrets**: Never exposed in API responses, logs, or evidence records
-
-## Live Razorpay vs Local Simulator
-
-| | Live Razorpay Webhook | Local Webhook Simulator |
-|---|---|---|
-| **Source** | Real Razorpay Test Mode | `POST /api/webhooks/razorpay/simulate` |
-| **Requires** | Public HTTPS endpoint + credentials | Nothing |
-| **Signature** | Verified via `RAZORPAY_WEBHOOK_SECRET` | No signature required |
-| **Use case** | Production integration | Development, demo, hackathon |
-| **Endpoint** | `POST /api/webhooks/razorpay` | `POST /api/webhooks/razorpay/simulate` |
-
-## Environment Variables
-
-See `backend/.env.example` for all configuration options. Key variables:
-
-- `GROQ_API_KEY` — Enables Groq AI features
-- `GROQ_MODEL` — Groq model (default: `openai/gpt-oss-120b`)
-- `RAZORPAY_KEY_ID` — Optional: Razorpay test-mode key
-- `RAZORPAY_KEY_SECRET` — Optional: Razorpay secret
-- `RAZORPAY_WEBHOOK_SECRET` — Optional: Webhook signature verification
+See [provider architecture](docs/provider-architecture.md) and the [benchmark reports](docs/benchmark/) for implementation and evaluation details.

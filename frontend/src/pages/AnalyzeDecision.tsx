@@ -121,7 +121,11 @@ export default function AnalyzeDecision() {
   return (
     <div className="workbench">
       <header className="workbench-title">
-        <div><h1>New decision</h1><p>Create an evidence-linked settlement draft.</p></div>
+        <div>
+          <Link to="/decisions" className="workspace-link mb-2">← Decisions</Link>
+          <h1>New decision</h1>
+          <p>Enter the seller and amount, attach evidence, then choose how to prepare the settlement draft.</p>
+        </div>
       </header>
       <form className="workbench-grid" onSubmit={submit}>
         <div className="workbench-stack">

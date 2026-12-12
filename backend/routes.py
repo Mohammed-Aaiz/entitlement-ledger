@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from auth import CurrentUser, get_current_user, require_role
@@ -552,22 +552,35 @@ async def list_decisions(
     page: int = 1,
     page_size: int = 50,
     user: CurrentUser = Depends(get_current_user),
+    q: str = Query(default="", max_length=160),
+    status: Literal["DRAFT", "REVIEW_REQUIRED", "APPROVED", "REJECTED"] | None = None,
 ):
     """Return paginated decisions for the current tenant."""
-    page_size = min(page_size, 200)  # Cap at 200
-    offset = (max(page, 1) - 1) * page_size
+    page_size = max(1, min(page_size, 200))
+    page = max(page, 1)
+    offset = (page - 1) * page_size
+    conditions = ["tenant_id = ?"]
+    params: list[str] = [user.tenant_id]
+    if term := q.strip().lower():
+        escaped = term.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        conditions.append("(lower(decision_id) LIKE ? ESCAPE '!' OR lower(entity_id) LIKE ? ESCAPE '!')")
+        params.extend([f"%{escaped}%"] * 2)
+    if status:
+        conditions.append("status = ?")
+        params.append(status)
+    where = " AND ".join(conditions)
     db = await get_db()
     try:
         # Total count
         cursor = await db.execute(
-            "SELECT COUNT(*) as cnt FROM decisions WHERE tenant_id = ?",
-            (user.tenant_id,),
+            f"SELECT COUNT(*) as cnt FROM decisions WHERE {where}",
+            params,
         )
         total = (await cursor.fetchone())["cnt"]
 
         cursor = await db.execute(
-            "SELECT * FROM decisions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
-            (user.tenant_id, page_size, offset),
+            f"SELECT * FROM decisions WHERE {where} ORDER BY created_at DESC, decision_id DESC LIMIT ? OFFSET ?",
+            (*params, page_size, offset),
         )
         rows = await cursor.fetchall()
         items = [_decision_to_response(_row_to_decision(r)) for r in rows]

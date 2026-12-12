@@ -142,7 +142,17 @@ export const api = {
   getStats: () => requestJSON<DashboardStats>('/stats'),
 
   // Decisions
-  getDecisions: () => requestJSON<{ items: Decision[]; total: number; page: number; page_size: number; has_more: boolean }>('/decisions'),
+  getDecisions: ({ page = 1, pageSize = 50, q = '', status }: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    status?: Decision['status'];
+  } = {}) => {
+    const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    return requestJSON<{ items: Decision[]; total: number; page: number; page_size: number; has_more: boolean }>(`/decisions?${params}`);
+  },
   getDecision: (id: string) => requestJSON<Decision>(`/decisions/${id}`),
   getDecisionEvidence: (id: string) => requestJSON<Evidence[]>(`/decisions/${id}/evidence`),
   verifyDecision: (id: string) => requestJSON<VerificationResult>(`/decisions/${id}/verify`),

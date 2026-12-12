@@ -1,9 +1,9 @@
+import { PageHeader } from '../components/WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Scenario } from '../api/types';
-import BorderGlow from '../components/react-bits/BorderGlow';
-import { SkeletonCard } from '../App';
+import { SkeletonCard } from '../components/WorkspaceUI';
 
 type RunState = 'idle' | 'running' | 'completed' | 'error';
 interface ScenarioRun { status: RunState; message?: string; decision_id?: string; }
@@ -68,15 +68,7 @@ export default function Scenarios() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Demo Cases</h1>
-        <p className="mt-1 max-w-xl text-sm leading-relaxed text-stone-600">
-          Pre-built settlement scenarios for demonstration and testing. Each run executes the full
-          evidence → policy → AI reasoning → calculation pipeline and produces a hashed, auditable decision record.
-          For real analysis, use{' '}
-          <Link to="/analyze" className="text-purple-600 hover:underline">New Decision</Link>.
-        </p>
-      </div>
+      <PageHeader title="Scenario lab" description="Run a prepared settlement case and inspect the decision it creates." />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {scenarios.map((s) => {
@@ -85,15 +77,7 @@ export default function Scenarios() {
           const st = s.status || 'pending';
 
           return (
-            <BorderGlow
-              key={s.scenario_id}
-              backgroundColor="#120F17"
-              borderRadius={12}
-              glowRadius={20}
-              glowColor={meta.demo ? '42, 65, 55' : '42, 50, 55'}
-              glowIntensity={meta.demo ? 0.8 : 0.4}
-              colors={meta.demo ? ['#D9A441', '#4B4560', '#0B0A0F'] : ['#7CA5D4', '#2a2533', '#0B0A0F']}
-            >
+            <article key={s.scenario_id} className="ledger-accent-card">
               <div className="p-5 h-full flex flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="text-sm font-semibold text-stone-100 leading-snug">{s.name}</h2>
@@ -134,7 +118,7 @@ export default function Scenarios() {
                   </button>
                 </div>
               </div>
-            </BorderGlow>
+            </article>
           );
         })}
       </div>

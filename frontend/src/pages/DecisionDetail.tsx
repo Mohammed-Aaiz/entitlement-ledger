@@ -1,9 +1,9 @@
+import { DecisionStatus } from '../components/WorkspaceUI';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, Evidence, VerificationResult, Policy } from '../api/types';
 import { formatDecisionAmount, formatDateTime, sourceTypeLabel } from '../lib/format';
-import BorderGlow from '../components/react-bits/BorderGlow';
 
 const SRC_COLORS: Record<string, string> = {
   order: 'bg-sky-500/10 text-sky-700 border border-sky-200',
@@ -75,15 +75,7 @@ function IntegrityPanel({ verification, decision }: { verification: Verification
   ];
 
   return (
-    <BorderGlow
-      backgroundColor="#120F17"
-      borderRadius={12}
-      glowRadius={28}
-      glowIntensity={0.75}
-      glowColor={verification.valid ? '142, 73, 48' : '355, 68, 60'}
-      colors={verification.valid ? ['#4ADE80', '#2a3a2e', '#0B0A0F'] : ['#F87171', '#3a2020', '#0B0A0F']}
-      animated={false}
-    >
+    <section className="ledger-accent-card">
       <div className="p-5">
         <h3
           className={`text-xs font-semibold uppercase tracking-[0.14em] ${
@@ -116,7 +108,7 @@ function IntegrityPanel({ verification, decision }: { verification: Verification
           {verification.checked_count} record(s) verified from genesis.
         </p>
       </div>
-    </BorderGlow>
+    </section>
   );
 }
 
@@ -313,15 +305,10 @@ export default function DecisionDetail() {
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div className="flex items-center gap-3">
-            <Link to="/" className="text-xs text-stone-500 hover:text-purple-600 transition-colors">← Dashboard</Link>
-            <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Decision Detail</h1>
-          </div>
-          <p className="mt-1 font-mono text-xs text-stone-600">{decision.decision_id}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-lg border border-[var(--border)] bg-white/60 px-2.5 py-1 text-[11px] font-semibold text-stone-600">
-              {decision.status.replace('_', ' ')}
-            </span>
+          <Link to="/decisions" className="workspace-link mb-2">← Decisions</Link>
+          <h1>Decision {decision.decision_id}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <DecisionStatus status={decision.status} />
             {verification && (
               <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                 verification.valid
@@ -341,9 +328,8 @@ export default function DecisionDetail() {
               <button type="button" onClick={handleReject} disabled={actionLoading} className="rounded-lg bg-red-500/90 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50 btn-smooth">Reject</button>
             </>
           )}
-          <Link to={`/decisions/${decision.decision_id}/defense`}            className="rounded-lg border border-[var(--border)] bg-white/60 px-4 py-2 text-sm font-medium text-stone-800 btn-smooth hover:border-purple-500/40 hover:text-purple-600">
-            Defense Packet →
-          </Link>
+          <Link to={`/decisions/${decision.decision_id}/evidence`} className="action-secondary">Evidence</Link>
+          <Link to={`/decisions/${decision.decision_id}/defense`} className="action-secondary">Defense packet</Link>
         </div>
       </div>
 
@@ -364,15 +350,7 @@ export default function DecisionDetail() {
         {/* ── LEFT: Waterfall + AI reasoning ── */}
         <div className="space-y-6 xl:col-span-2">
           {/* WATERFALL — the signature visual */}
-          <BorderGlow
-            backgroundColor="#120F17"
-            borderRadius={14}
-            glowRadius={28}
-            glowIntensity={0.65}
-            glowColor="42, 65, 55"
-            colors={['#D9A441', '#4B4560', '#0B0A0F']}
-            animated={false}
-          >
+          <section className="ledger-accent-card">
             <div className="p-5">
               <h2 className="section-label mb-4">Financial Breakdown</h2>
 
@@ -429,7 +407,7 @@ export default function DecisionDetail() {
                 Amounts computed by deterministic application logic — the AI model never decides financial values.
               </p>
             </div>
-          </BorderGlow>
+          </section>
 
           {/* Clickable deduction items → slide-over */}
           <section className="surface p-5">

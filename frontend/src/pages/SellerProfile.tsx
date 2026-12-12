@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { SellerDecisions } from '../api/types';
 import { formatDecisionAmount, formatPaise, formatDate } from '../lib/format';
-import { SkeletonCard, SkeletonTable } from '../App';
+import { SkeletonCard, SkeletonTable } from '../components/WorkspaceUI';
 
 export default function SellerProfile() {
   const { entityId } = useParams<{ entityId: string }>();
@@ -49,12 +49,9 @@ export default function SellerProfile() {
     <div className="space-y-6">
       {/* ── Header ── */}
       <div>
-        <div className="flex items-center gap-3">
-          <Link to="/" className="text-xs text-stone-500 hover:text-purple-600 transition-colors">← Dashboard</Link>
-          <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Seller Profile</h1>
-        </div>
-        <p className="mt-1 font-mono text-sm text-purple-600">{data.entity_id}</p>
-        <p className="mt-0.5 text-xs text-stone-500">Settlement decision history · marketplace finance reconciliation</p>
+        <Link to="/decisions" className="workspace-link mb-2">← Decisions</Link>
+        <h1>{data.entity_id}</h1>
+        <p className="mt-1 text-sm text-stone-600">Seller settlement history</p>
       </div>
 
       {/* ── Stats row ── */}

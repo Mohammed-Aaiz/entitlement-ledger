@@ -1,9 +1,10 @@
+import { PageHeader } from '../components/WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { RazorpayEvent, RazorpayConnectionInfo, RazorpayStatus } from '../api/types';
 import { formatPaise, formatDateTime, parseRupees } from '../lib/format';
-import { SkeletonTable } from '../App';
+import { SkeletonTable } from '../components/WorkspaceUI';
 
 function formatAmount(paise: number | null): string { return paise == null ? '—' : formatPaise(paise); }
 
@@ -135,12 +136,7 @@ export default function RazorpayEvents() {
     <div className="space-y-6">
       {/* ── Header ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Payment Events</h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-stone-600">
-            Financial events from the payment gateway, ingested as provenance evidence — each event feeds the pipeline that backs settlement decisions.
-          </p>
-        </div>
+        <PageHeader title="Payment events" description="Inspect Razorpay events and see which settlements they support." />
         {/* Integration status badge — mode is derived from the key prefix: test credentials are NEVER shown as LIVE MODE */}
         {status && (
           <span className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${

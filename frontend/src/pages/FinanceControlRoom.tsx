@@ -1,9 +1,10 @@
+import { PageHeader } from '../components/WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ReconciliationDashboard, ReconciliationCase, ReconciliationRun, Decision } from '../api/types';
 import { formatINR, formatDateTime } from '../lib/format';
-import { SkeletonTable } from '../App';
+import { SkeletonTable } from '../components/WorkspaceUI';
 import ProductErrorState from '../components/ProductErrorState';
 
 const CLASS_STYLES: Record<string, string> = {
@@ -156,18 +157,7 @@ export default function FinanceControlRoom() {
     <div className="space-y-6">
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-fuchsia-500/15 to-violet-500/15 ring-1 ring-black/[0.05]">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7e22ce" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M7 14l4-4 3 3 5-6" /></svg>
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">Finance Control Room</h1>
-          </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">
-            What happened to your money — and why the controller decided what it decided.
-            Deterministic engine computes every paisa; AI only interprets evidence.
-          </p>
-        </div>
+        <PageHeader title="Finance control room" description="Run reconciliation, inspect exceptions, and trace each calculated amount." />
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {dash && (
             <span className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ${
@@ -175,7 +165,7 @@ export default function FinanceControlRoom() {
                 ? 'bg-emerald-500/[0.07] text-emerald-700 ring-emerald-500/20'
                 : 'bg-red-500/[0.06] text-red-700 ring-red-500/20'
             }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${dash.ledger_verified ? 'bg-emerald-500' : 'animate-pulse bg-red-500'}`} />
+              <span className={`h-1.5 w-1.5 rounded-full ${dash.ledger_verified ? 'bg-emerald-500' : 'bg-red-500'}`} />
               Ledger {dash.ledger_verified ? 'verified' : 'attention required'}
             </span>
           )}

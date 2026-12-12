@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import ProductErrorState from '../components/ProductErrorState';
@@ -67,18 +68,7 @@ export default function FinanceSupportCenter() {
     <div className="space-y-6">
       {/* ── Header ── */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500/15 to-emerald-500/15 ring-1 ring-black/[0.05]">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0e7490" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">Finance Support Center</h1>
-          </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">
-            Groq explains what the deterministic controller found. Every number it
-            references comes from the ledger-backed engine — it never recalculates or mutates money.
-          </p>
-        </div>
+        <PageHeader title="Finance support center" description="Ask Groq to explain reconciliation findings using ledger evidence." />
         <div className="flex shrink-0 items-center gap-2">
           {status && (
             <span className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ${

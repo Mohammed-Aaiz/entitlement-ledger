@@ -3,7 +3,7 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Evidence, Decision } from '../api/types';
 import { sourceTypeLabel } from '../lib/format';
-import { SkeletonTable } from '../App';
+import { SkeletonTable } from '../components/WorkspaceUI';
 
 const SRC_COLORS: Record<string, string> = {
   order: 'bg-sky-500/10 text-sky-700 border border-sky-200',
@@ -76,10 +76,8 @@ export default function EvidenceView() {
     <div className="space-y-4">
       {/* ── Header ── */}
       <div>
-        <div className="flex items-center gap-3">
-          <Link to={id ? `/decisions/${id}` : '/'} className="text-xs text-stone-500 hover:text-purple-600 transition-colors">← Decision</Link>
-          <h1 className="text-xl font-bold tracking-tight text-stone-800 sm:text-2xl">Evidence Viewer</h1>
-        </div>
+        <Link to={id ? `/decisions/${id}` : '/decisions'} className="workspace-link mb-2">← Decision</Link>
+        <h1>Evidence</h1>
         {decision && (
           <p className="mt-1 text-sm text-stone-600">
             Source records for <span className="font-mono text-purple-600">{decision.decision_id}</span> · {evidence.length} record(s)

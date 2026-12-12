@@ -1,42 +1,33 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { GoArrowRight, GoEye, GoEyeClosed } from 'react-icons/go';
 import { useAuth } from '../auth/AuthContext';
-
-function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
-  const cls = size === 'lg' ? 'h-12 w-12 rounded-2xl text-lg' : 'h-10 w-10 rounded-xl text-sm';
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex items-center justify-center bg-gradient-to-br from-fuchsia-500 via-purple-600 to-violet-700 font-bold text-white shadow-[0_8px_20px_-8px_rgba(126,34,206,0.65)] ${cls}`}
-    >
-      EL
-    </span>
-  );
-}
+import { BrandMark } from '../components/WorkspaceUI';
+import waveArtwork from '../assets/ledger-waves.webp';
 
 export default function Login() {
-  const { login, register } = useAuth();
+  const { user, login, register } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('admin@demo.ledger');
-  const [password, setPassword] = useState('demo1234');
   const [showPassword, setShowPassword] = useState(false);
-  const [displayName, setDisplayName] = useState('');
-  const [tenantName, setTenantName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const from = typeof location.state?.from === 'string' && /^\/(?![/\\])/.test(location.state.from) ? location.state.from : '/';
+  const signingIn = mode === 'login';
+  if (user) return <Navigate to={from} replace />;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get('email') ?? '').trim();
+    const password = String(fields.get('password') ?? '');
     setError(null);
     setSubmitting(true);
     try {
-      if (mode === 'login') {
-        await login(email, password);
-      } else {
-        await register(email, password, displayName || email.split('@')[0], tenantName || 'default');
-      }
-      navigate('/');
+      if (signingIn) await login(email, password);
+      else await register(email, password, String(fields.get('displayName') ?? '').trim() || email.split('@')[0], String(fields.get('tenantName') ?? '').trim() || 'default');
+      navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
@@ -44,132 +35,48 @@ export default function Login() {
     }
   };
 
-  const inputCls =
-    'w-full rounded-lg border border-black/[0.09] bg-white/80 px-3.5 py-2.5 text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-purple-500/50 focus:outline-none';
-
   return (
-    <div className="workspace-backdrop relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
-      <main className="ledger-login">
-      <div className="ledger-login-intro">
-        <BrandMark size="lg" />
-        <h1>EntitlementLedger</h1>
-        <p>Trace each settlement from evidence to policy to ledger.</p>
-      </div>
-      <div className="relative z-10 w-full min-w-0">
-        {/* Card */}
-        <div className="rounded-2xl border border-black/[0.06] bg-white/95 p-7 shadow-[0_24px_60px_-24px_rgba(16,16,20,0.25)] sm:p-8">
-          {/* Brand */}
-          <div className="mb-7">
-            <h2 className="text-[22px] font-bold tracking-tight text-stone-900">{mode === 'login' ? 'Sign in to your workspace' : 'Create your workspace'}</h2>
-          </div>
-
-          {/* Toggle */}
-          <div className="mb-6 flex rounded-xl border border-black/[0.06] bg-black/[0.03] p-1" role="tablist" aria-label="Authentication mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              onClick={() => { setMode('login'); setError(null); }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all duration-200 ${
-                mode === 'login' ? 'bg-white text-violet-700 shadow-sm' : 'text-stone-500 hover:text-stone-700'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              onClick={() => { setMode('register'); setError(null); }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all duration-200 ${
-                mode === 'register' ? 'bg-white text-violet-700 shadow-sm' : 'text-stone-500 hover:text-stone-700'
-              }`}
-            >
-              Register
-            </button>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-500/[0.05] px-3 py-2.5">
-                <svg aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-                </svg>
-                <p className="text-xs leading-relaxed text-red-700">{error}</p>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-[11px] font-semibold text-stone-600">Email</label>
-              <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={inputCls} />
+    <main className="workspace-auth">
+      <div className="auth-panel">
+        <div className="workspace-brand"><BrandMark /> EntitlementLedger</div>
+        <div className="auth-content">
+          <h1>{signingIn ? 'Sign in' : 'Create a workspace'}</h1>
+          <p>{signingIn ? 'Access your settlement workspace.' : 'Register an account for your organization.'}</p>
+          <form key={mode} className="auth-form" onSubmit={submit}>
+            {error && <p role="alert" className="auth-error">{error}</p>}
+            {!signingIn && <label>Your name<input name="displayName" autoComplete="name" /></label>}
+            {!signingIn && <label>Organization<input name="tenantName" autoComplete="organization" /></label>}
+            <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+            <div className="auth-password">
+              <label>Password<input name="password" type={showPassword ? 'text' : 'password'} required minLength={signingIn ? undefined : 8}
+                autoComplete={signingIn ? 'current-password' : 'new-password'} /></label>
+              <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>
+                {showPassword ? <GoEyeClosed /> : <GoEye />}
+              </button>
             </div>
-
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-[11px] font-semibold text-stone-600">Password</label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={8}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  className={`${inputCls} pr-10`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-400 transition-colors hover:text-stone-600"
-                >
-                  {showPassword ? (
-                    <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><path d="M1 1l22 22" /></svg>
-                  ) : (
-                    <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" /><circle cx="12" cy="12" r="3" /></svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {mode === 'register' && (
-              <>
-                <div>
-                  <label htmlFor="displayName" className="mb-1.5 block text-[11px] font-semibold text-stone-600">Display Name</label>
-                  <input id="displayName" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your name" className={inputCls} />
-                </div>
-                <div>
-                  <label htmlFor="tenantName" className="mb-1.5 block text-[11px] font-semibold text-stone-600">Organization</label>
-                  <input id="tenantName" type="text" value={tenantName} onChange={(e) => setTenantName(e.target.value)} placeholder="Company name" className={inputCls} />
-                </div>
-              </>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(126,34,206,0.7)] btn-smooth hover:from-violet-500 hover:to-purple-500 disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  {mode === 'login' ? 'Signing in…' : 'Creating account…'}
-                </>
-              ) : (
-                mode === 'login' ? 'Sign In' : 'Create Account'
-              )}
+            <button type="submit" className="action-primary" disabled={submitting}>
+              {submitting ? (signingIn ? 'Signing in…' : 'Creating workspace…') : (signingIn ? 'Sign in' : 'Create workspace')}
+              <GoArrowRight aria-hidden="true" />
             </button>
+            {signingIn && <button type="button" className="action-secondary" disabled={submitting} onClick={event => {
+              const form = event.currentTarget.form;
+              const email = form?.elements.namedItem('email');
+              const password = form?.elements.namedItem('password');
+              if (email instanceof HTMLInputElement && password instanceof HTMLInputElement) {
+                email.value = 'admin@demo.ledger';
+                password.value = 'demo1234';
+                form?.requestSubmit();
+              }
+            }}>Open demo workspace</button>}
           </form>
+          <p className="auth-switch">{signingIn ? 'New to EntitlementLedger?' : 'Already have an account?'}{' '}
+            <button type="button" className="workspace-link" disabled={submitting} onClick={() => {
+              setMode(signingIn ? 'register' : 'login'); setError(null); setShowPassword(false);
+            }}>{signingIn ? 'Register' : 'Sign in'}</button>
+          </p>
         </div>
-
-        <p className="mt-5 text-center text-[10px] text-stone-400">
-          Demo workspace — sign in with the seeded administrator account
-          <br />
-          or register a new tenant workspace.
-        </p>
       </div>
-      </main>
-    </div>
+      <div className="auth-art" aria-hidden="true"><img src={waveArtwork} alt="" decoding="async" /></div>
+    </main>
   );
 }
