@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { SellerDecisions } from '../api/types';
-import { formatINR, formatDate } from '../lib/format';
+import { formatDecisionAmount, formatPaise, formatDate } from '../lib/format';
 import { SkeletonCard, SkeletonTable } from '../App';
 
 export default function SellerProfile() {
@@ -39,9 +39,9 @@ export default function SellerProfile() {
   const flagged = data.decisions.filter(({ verification }) => !verification.valid).length;
   const stats = [
     { label: 'Total Decisions', value: String(data.total_decisions), accent: 'text-stone-800' },
-    { label: 'Gross Entitlement', value: formatINR(data.total_gross_entitlement), accent: 'text-stone-800' },
-    { label: 'Total Deductions', value: `−${formatINR(data.total_adjustments)}`, accent: 'text-red-600' },
-    { label: 'Net Payout', value: formatINR(data.total_final_amount), accent: 'text-emerald-600' },
+    { label: 'Gross Entitlement', value: formatPaise(data.totals_paise.gross), accent: 'text-stone-800' },
+    { label: 'Total Deductions', value: `−${formatPaise(data.totals_paise.adjustments)}`, accent: 'text-red-600' },
+    { label: 'Net Payout', value: formatPaise(data.totals_paise.final), accent: 'text-emerald-600' },
     { label: 'Integrity', value: flagged > 0 ? `${flagged} flagged` : 'All verified', accent: flagged > 0 ? 'text-red-600' : 'text-emerald-600' },
   ];
 
@@ -102,8 +102,8 @@ export default function SellerProfile() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-stone-600">
-                        <span className="amount">{formatINR(decision.gross_amount)} → <span className="font-semibold text-stone-800">{formatINR(decision.final_amount)}</span></span>
-                        <span className="amount text-red-600">−{formatINR(adj)}</span>
+                        <span className="amount">{formatDecisionAmount(decision.gross_amount, decision.model_output)} → <span className="font-semibold text-stone-800">{formatDecisionAmount(decision.final_amount, decision.model_output)}</span></span>
+                        <span className="amount text-red-600">−{formatDecisionAmount(adj, decision.model_output)}</span>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">

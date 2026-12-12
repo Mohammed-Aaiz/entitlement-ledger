@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, Evidence, VerificationResult, Policy } from '../api/types';
-import { formatINR, formatDateTime, sourceTypeLabel } from '../lib/format';
+import { formatDecisionAmount, formatDateTime, sourceTypeLabel } from '../lib/format';
 import BorderGlow from '../components/react-bits/BorderGlow';
 
 const SRC_COLORS: Record<string, string> = {
@@ -126,12 +126,14 @@ function EvidenceSlideOver({
   policy,
   evidenceRecords,
   decisionId,
+  formatAmount,
   onClose,
 }: {
   item: { label: string; amount: number; policy_clause_id: string | null; evidence_ids: string[] };
   policy: Policy | undefined;
   evidenceRecords: Evidence[];
   decisionId: string;
+  formatAmount: (amount: number) => string;
   onClose: () => void;
 }) {
   return (
@@ -140,7 +142,7 @@ function EvidenceSlideOver({
       <div className="relative w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-white/50 shadow-2xl slide-over-enter">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border)] bg-white/50 px-5 py-3">
           <div>
-            <p className="text-sm font-semibold text-stone-800">−{formatINR(item.amount)} · {item.label}</p>
+            <p className="text-sm font-semibold text-stone-800">−{formatAmount(item.amount)} · {item.label}</p>
             <p className="text-[10px] text-stone-500">Evidence panel</p>
           </div>
           <button type="button" onClick={onClose} className="text-stone-600 hover:text-stone-800 text-lg btn-smooth" aria-label="Close evidence panel">✕</button>
@@ -285,6 +287,7 @@ export default function DecisionDetail() {
   // Surface AI model output fields — reconciliation decisions carry the
   // structured interpretation; anything else (legacy reasoning prose) is
   // intentionally not surfaced.
+  const formatAmount = (amount: number) => formatDecisionAmount(amount, decision.model_output);
   const modelOutput = decision.model_output as Record<string, unknown> | undefined;
   const recon = (modelOutput?.reconciliation ?? null) as Record<string, unknown> | null;
   const calcTrace = (modelOutput?.calculation_trace ?? null) as Record<string, unknown> | null;
@@ -377,17 +380,17 @@ export default function DecisionDetail() {
               <div className="flex flex-col sm:flex-row items-baseline gap-3 sm:gap-6 border-b border-white/10 pb-4">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-stone-400">Gross entitlement</p>
-                  <p className="amount mt-0.5 text-3xl text-stone-50">{formatINR(gross)}</p>
+                  <p className="amount mt-0.5 text-3xl text-stone-50">{formatAmount(gross)}</p>
                 </div>
                 <span className="hidden sm:inline text-stone-500">→</span>
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-stone-400">Deductions</p>
-                  <p className="amount mt-0.5 text-3xl text-[#F87171]">−{formatINR(adj)}</p>
+                  <p className="amount mt-0.5 text-3xl text-[#F87171]">−{formatAmount(adj)}</p>
                 </div>
                 <span className="hidden sm:inline text-stone-500">→</span>
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-stone-400">Final entitlement</p>
-                  <p className="amount mt-0.5 text-3xl text-[#4ADE80]">{formatINR(decision.final_amount)}</p>
+                  <p className="amount mt-0.5 text-3xl text-[#4ADE80]">{formatAmount(decision.final_amount)}</p>
                 </div>
               </div>
 
@@ -398,7 +401,7 @@ export default function DecisionDetail() {
                   <div className="flex-1 h-6 rounded bg-purple-500/25" style={{ width: '100%' }}>
                     <div className="h-full rounded bg-purple-500/50" style={{ width: '100%' }} />
                   </div>
-                  <span className="amount w-24 text-right text-[11px] text-stone-100">{formatINR(gross)}</span>
+                  <span className="amount w-24 text-right text-[11px] text-stone-100">{formatAmount(gross)}</span>
                 </div>
                 {decision.line_items.map((item, i) => {
                   const pct = gross > 0 ? (item.amount / gross) * 100 : 0;
@@ -409,7 +412,7 @@ export default function DecisionDetail() {
                       <div className="flex-1 h-5 rounded bg-white/[0.04] relative overflow-hidden">
                         <div className="absolute right-0 top-0 h-full rounded bg-[#F87171]/30" style={{ width: `${pct}%` }} />
                       </div>
-                      <span className="amount w-24 text-right text-[11px] text-[#F87171]">−{formatINR(item.amount)}</span>
+                      <span className="amount w-24 text-right text-[11px] text-[#F87171]">−{formatAmount(item.amount)}</span>
                     </div>
                   );
                 })}
@@ -418,7 +421,7 @@ export default function DecisionDetail() {
                   <div className="flex-1 h-6 rounded bg-white/[0.04] relative overflow-hidden">
                     <div className="h-full rounded bg-[#4ADE80]/35" style={{ width: `${gross > 0 ? (decision.final_amount / gross) * 100 : 100}%` }} />
                   </div>
-                  <span className="amount w-24 text-right text-[11px] font-semibold text-[#4ADE80]">{formatINR(decision.final_amount)}</span>
+                  <span className="amount w-24 text-right text-[11px] font-semibold text-[#4ADE80]">{formatAmount(decision.final_amount)}</span>
                 </div>
               </div>
 
@@ -443,7 +446,7 @@ export default function DecisionDetail() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-medium text-stone-800">
-                        <span className="amount text-red-600">−{formatINR(item.amount)}</span> · {item.label}
+                        <span className="amount text-red-600">−{formatAmount(item.amount)}</span> · {item.label}
                       </p>
                       <p className="mt-0.5 text-[10px] text-stone-500">
                         clause: <span className="font-mono">{item.policy_clause_id || '—'}</span> · evidence: {item.evidence_ids.length} linked
@@ -562,46 +565,46 @@ export default function DecisionDetail() {
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                 <div className="col-span-2 sm:col-span-3 border-b border-black/[0.05] pb-2 flex items-baseline justify-between">
                   <dt className="text-[10px] uppercase tracking-wider text-stone-500">Captured amount</dt>
-                  <dd className="amount text-sm font-semibold text-stone-800">{formatINR((calcTrace.captured_amount as number) ?? 0)}</dd>
+                  <dd className="amount text-sm font-semibold text-stone-800">{formatAmount((calcTrace.captured_amount as number) ?? 0)}</dd>
                 </div>
                 {calcTrace.refund_total !== undefined && calcTrace.refund_total !== 0 && (
                   <div className="flex items-baseline justify-between">
                     <dt className="text-[10px] uppercase tracking-wider text-stone-500">Refunds</dt>
-                    <dd className="amount text-xs text-stone-700">−{formatINR(calcTrace.refund_total as number)}</dd>
+                    <dd className="amount text-xs text-stone-700">−{formatAmount(calcTrace.refund_total as number)}</dd>
                   </div>
                 )}
                 {calcTrace.fee_total !== undefined && calcTrace.fee_total !== 0 && (
                   <div className="flex items-baseline justify-between">
                     <dt className="text-[10px] uppercase tracking-wider text-stone-500">Fees</dt>
-                    <dd className="amount text-xs text-stone-700">−{formatINR(calcTrace.fee_total as number)}</dd>
+                    <dd className="amount text-xs text-stone-700">−{formatAmount(calcTrace.fee_total as number)}</dd>
                   </div>
                 )}
                 {calcTrace.tax_total !== undefined && calcTrace.tax_total !== 0 && (
                   <div className="flex items-baseline justify-between">
                     <dt className="text-[10px] uppercase tracking-wider text-stone-500">Taxes</dt>
-                    <dd className="amount text-xs text-stone-700">−{formatINR(calcTrace.tax_total as number)}</dd>
+                    <dd className="amount text-xs text-stone-700">−{formatAmount(calcTrace.tax_total as number)}</dd>
                   </div>
                 )}
                 {calcTrace.adjustments !== undefined && calcTrace.adjustments !== 0 && (
                   <div className="flex items-baseline justify-between">
                     <dt className="text-[10px] uppercase tracking-wider text-stone-500">Adjustments</dt>
-                    <dd className="amount text-xs text-stone-700">{formatINR(Math.abs(calcTrace.adjustments as number))}</dd>
+                    <dd className="amount text-xs text-stone-700">{formatAmount(Math.abs(calcTrace.adjustments as number))}</dd>
                   </div>
                 )}
                 <div className="flex items-baseline justify-between">
                   <dt className="text-[10px] uppercase tracking-wider text-stone-500">Expected settlement</dt>
-                  <dd className="amount text-sm font-semibold text-stone-800">{formatINR((calcTrace.expected_settlement as number) ?? 0)}</dd>
+                  <dd className="amount text-sm font-semibold text-stone-800">{formatAmount((calcTrace.expected_settlement as number) ?? 0)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <dt className="text-[10px] uppercase tracking-wider text-stone-500">Actual settlement</dt>
                   <dd className="amount text-sm font-semibold text-stone-800">
-                    {calcTrace.actual_settlement == null ? '—' : formatINR(calcTrace.actual_settlement as number)}
+                    {calcTrace.actual_settlement == null ? '—' : formatAmount(calcTrace.actual_settlement as number)}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <dt className="text-[10px] uppercase tracking-wider text-stone-500">Variance</dt>
                   <dd className={`amount text-sm font-semibold ${(calcTrace.variance ?? 0) === 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {calcTrace.variance == null ? '—' : formatINR(calcTrace.variance as number)}
+                    {calcTrace.variance == null ? '—' : formatAmount(calcTrace.variance as number)}
                   </dd>
                 </div>
               </dl>
@@ -690,6 +693,7 @@ export default function DecisionDetail() {
           policy={openItem.policy_clause_id ? policyMap[openItem.policy_clause_id] : undefined}
           evidenceRecords={evidence}
           decisionId={decision.decision_id}
+          formatAmount={formatAmount}
           onClose={() => setSelectedItem(null)}
         />
       )}

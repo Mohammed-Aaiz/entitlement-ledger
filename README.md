@@ -31,6 +31,8 @@ The demo writes to `backend/entitlement_demo.db`. The seeded decisions, audit tr
 
 Set `GROQ_API_KEY` in `backend/.env` to enable decision analysis, AI investigation, and Finance Support. The default model is `openai/gpt-oss-120b`. You can set `GROQ_MODEL` to override it. The Groq key is used by the backend.
 
+Open **New Decision** to create a draft. Enter gross and any manual adjustments in rupees, such as `1,250.75`. The API receives integer paise and the ledger preserves that precision. Evidence accepts plain text or JSON. In structured evidence use `amount_rupees` for rupees or `amount_paise` for paise. To verify policy deductions, provide `order_id` with order and delivery records, `delay_business_days` for SLA, and the processed `refund_id`, amount, and `within_return_window: true` for a return. Groq extracts and cites evidence. Deterministic checks confirm deductions and persist a draft for review. Manual review is also available without a Groq key.
+
 ### Optional Razorpay Test Mode
 
 Create `backend/.env` from `backend/.env.example` if needed. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`, then run `python run.py` from `backend` using the virtual environment. Razorpay needs a public HTTPS endpoint for webhook delivery. Use `/api/webhooks/razorpay` as the webhook path.

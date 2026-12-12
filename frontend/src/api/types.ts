@@ -177,13 +177,18 @@ export interface AnalyzeResult {
   line_items: LineItem[];
   evidence_count: number;
   evidence_ids: string[];
-  claims: Array<{ type: string; evidence_ids: string[]; policy_clause_id: string }>;
+  claims: Array<{ type?: string; claim_type?: string; evidence_ids: string[]; policy_clause_id: string; reasoning?: string }>;
   decision_hash: string;
   prev_decision_hash: string;
   message: string;
+  analysis_mode: 'groq' | 'manual';
+  reasoning_summary: string;
+  extracted_facts_count: number;
+  review_notes: string[];
 }
 
 export interface SellerDecisions {
+  totals_paise: { gross: number; final: number; adjustments: number };
   entity_id: string;
   total_decisions: number;
   total_gross_entitlement: number;

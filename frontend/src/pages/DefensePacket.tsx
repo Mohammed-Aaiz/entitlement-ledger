@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { DefensePacket as DefensePacketType } from '../api/types';
-import { formatINR, formatDateTime, sourceTypeLabel } from '../lib/format';
+import { formatDecisionAmount, formatDateTime, sourceTypeLabel } from '../lib/format';
 import BorderGlow from '../components/react-bits/BorderGlow';
 import { SkeletonCard } from '../App';
 
@@ -158,17 +158,17 @@ export default function DefensePacket() {
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <span className="text-xs text-stone-600">Gross entitlement</span>
-              <span className="amount text-base text-stone-800">{formatINR(financial_breakdown.gross_amount)}</span>
+              <span className="amount text-base text-stone-800">{formatDecisionAmount(financial_breakdown.gross_amount, decision.model_output)}</span>
             </div>
             {decision.line_items.map((item, idx) => (
               <div key={idx} className="flex items-center justify-between text-xs">
                 <span className="text-stone-600">−{item.label} <span className="font-mono text-[10px] text-stone-500">{item.policy_clause_id || ''}</span></span>
-                <span className="amount font-medium text-red-600">{formatINR(item.amount)}</span>
+                <span className="amount font-medium text-red-600">{formatDecisionAmount(item.amount, decision.model_output)}</span>
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
               <span className="text-xs font-semibold text-stone-800">Final settlement</span>
-              <span className="amount text-lg text-emerald-600">{formatINR(financial_breakdown.final_amount)}</span>
+              <span className="amount text-lg text-emerald-600">{formatDecisionAmount(financial_breakdown.final_amount, decision.model_output)}</span>
             </div>
           </div>
         </section>

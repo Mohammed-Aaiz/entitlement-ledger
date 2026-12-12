@@ -49,18 +49,18 @@ export default function Login() {
 
   return (
     <div className="workspace-backdrop relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
-      <div className="relative z-10 w-full max-w-[400px]">
+      <main className="ledger-login">
+      <div className="ledger-login-intro">
+        <BrandMark size="lg" />
+        <h1>EntitlementLedger</h1>
+        <p>Trace each settlement from evidence to policy to ledger.</p>
+      </div>
+      <div className="relative z-10 w-full min-w-0">
         {/* Card */}
         <div className="rounded-2xl border border-black/[0.06] bg-white/95 p-7 shadow-[0_24px_60px_-24px_rgba(16,16,20,0.25)] sm:p-8">
           {/* Brand */}
-          <div className="mb-7 text-center">
-            <BrandMark size="lg" />
-            <h1 className="mt-4 text-[22px] font-bold tracking-tight text-stone-900">EntitlementLedger</h1>
-            <p className="mt-1 text-xs leading-relaxed text-stone-500">
-              Financial decision provenance
-              <br />
-              <span className="text-[10px] uppercase tracking-[0.16em] text-stone-400">Evidence · Calculation · Ledger</span>
-            </p>
+          <div className="mb-7">
+            <h2 className="text-[22px] font-bold tracking-tight text-stone-900">{mode === 'login' ? 'Sign in to your workspace' : 'Create your workspace'}</h2>
           </div>
 
           {/* Toggle */}
@@ -169,6 +169,7 @@ export default function Login() {
           or register a new tenant workspace.
         </p>
       </div>
+      </main>
     </div>
   );
 }

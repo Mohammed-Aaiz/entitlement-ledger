@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { RazorpayEvent, RazorpayConnectionInfo, RazorpayStatus } from '../api/types';
-import { formatINR, formatDateTime } from '../lib/format';
+import { formatPaise, formatDateTime, parseRupees } from '../lib/format';
 import { SkeletonTable } from '../App';
 
-function formatAmount(paise: number | null): string { return paise == null ? '—' : formatINR(paise); }
+function formatAmount(paise: number | null): string { return paise == null ? '—' : formatPaise(paise); }
 
 function StepBox({ label, active }: { label: string; active: boolean }) {
   return (
@@ -48,7 +48,7 @@ export default function RazorpayEvents() {
   const [status, setStatus] = useState<RazorpayStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [simAmount, setSimAmount] = useState('100000');
+  const [simAmount, setSimAmount] = useState('1,000.00');
   const [simType, setSimType] = useState('payment.captured');
   const [simulating, setSimulating] = useState(false);
   const [simResult, setSimResult] = useState<string | null>(null);
@@ -72,9 +72,11 @@ export default function RazorpayEvents() {
   useEffect(() => { load(); }, []);
 
   const handleSim = async () => {
+    const amount = parseRupees(simAmount);
+    if (!amount) { setSimResult('✗ Enter a positive rupee amount with up to two decimals.'); return; }
     setSimulating(true); setSimResult(null);
     try {
-      const r = await api.simulateWebhook({ event_type: simType, amount: parseInt(simAmount) || 100000 });
+      const r = await api.simulateWebhook({ event_type: simType, amount });
       setSimResult(`✓ Event ${r.event_id} stored (${r.event_type}) — LOCAL SIMULATOR`);
       load();
     } catch (e) { setSimResult(`✗ ${e instanceof Error ? e.message : 'Failed'}`); }
@@ -86,7 +88,7 @@ export default function RazorpayEvents() {
     try {
       const r = await api.processRazorpayEvent(eventId);
       if (r.status === 'processed') {
-        setProcessResult(`✓ Processed into decision ${r.decision_id} (${formatINR(r.gross_amount)} → ${formatINR(r.final_amount)})`);
+        setProcessResult(`✓ Processed into decision ${r.decision_id} (${formatPaise(r.gross_amount)} → ${formatPaise(r.final_amount)})`);
         load();
       } else {
         setProcessResult(`✗ Processing failed (status: ${r.status})`);
@@ -236,8 +238,8 @@ export default function RazorpayEvents() {
             </select>
           </div>
           <div>
-            <label htmlFor="sim-amt" className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-stone-500">Amount (paise)</label>
-            <input id="sim-amt" type="number" value={simAmount} onChange={(e) => setSimAmount(e.target.value)} className={`${inputCls} amount w-32`} />
+            <label htmlFor="sim-amt" className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-stone-500">Amount (₹)</label>
+            <input id="sim-amt" inputMode="decimal" value={simAmount} onChange={(e) => setSimAmount(e.target.value)} className={`${inputCls} amount w-32`} />
           </div>
           <button type="button" onClick={handleSim} disabled={simulating} className="rounded-md bg-purple-600 px-4 py-1.5 text-xs font-semibold text-[#0B0A0F] btn-smooth hover:bg-purple-700 disabled:opacity-50">
             {simulating ? 'Sending…' : 'Simulate event'}

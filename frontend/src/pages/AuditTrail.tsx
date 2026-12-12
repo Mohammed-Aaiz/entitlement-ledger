@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, VerificationResult } from '../api/types';
-import { formatINR, formatDateTime } from '../lib/format';
+import { formatDecisionAmount, formatDateTime } from '../lib/format';
 import BorderGlow from '../components/react-bits/BorderGlow';
 import { SkeletonTable } from '../App';
 
@@ -165,8 +165,8 @@ export default function AuditTrail() {
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-stone-600">
                         <span className="font-mono">{d.entity_id}</span>
-                        <span className="amount">{formatINR(d.gross_amount)} → <span className="font-semibold text-stone-800">{formatINR(d.final_amount)}</span></span>
-                        <span className="text-red-600">−{formatINR(adj)}</span>
+                        <span className="amount">{formatDecisionAmount(d.gross_amount, d.model_output)} → <span className="font-semibold text-stone-800">{formatDecisionAmount(d.final_amount, d.model_output)}</span></span>
+                        <span className="text-red-600">−{formatDecisionAmount(adj, d.model_output)}</span>
                       </div>
                       <p className="text-[10px] text-stone-500">Approved by {d.approver_id} · {formatDateTime(d.approved_at)}</p>
                     </div>

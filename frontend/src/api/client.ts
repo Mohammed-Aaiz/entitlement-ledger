@@ -171,6 +171,8 @@ export const api = {
 
   // Analyze Decision
   analyzeDecision: (data: {
+    analysis_mode: 'groq' | 'manual';
+    currency_unit: 'paise';
     entity_type?: string;
     entity_id: string;
     gross_amount: number;
@@ -180,7 +182,7 @@ export const api = {
     has_returns?: boolean;
     return_reserve_amount?: number;
     approver_id?: string;
-  }) => requestJSON<AnalyzeResult>('/decisions/analyze', { method: 'POST', body: data }),
+  }) => requestJSON<AnalyzeResult>('/decisions/analyze', { method: 'POST', body: data, idempotent: true }),
 
   // AI Status
   getAIStatus: () => requestJSON<AIStatus>('/ai/status'),

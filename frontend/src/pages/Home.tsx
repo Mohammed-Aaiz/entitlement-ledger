@@ -83,7 +83,7 @@ export default function Home() {
         </div>
 
         <h1
-          className="crossfade-enter text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-stone-900 sm:text-5xl md:text-6xl lg:text-[5.25rem]"
+          className="crossfade-enter ledger-hero-title text-4xl font-bold leading-[1.04] tracking-[-0.035em] sm:text-5xl md:text-6xl lg:text-[5.25rem]"
           style={{ animationDelay: reducedMotion ? '0ms' : '140ms' }}
         >
           <span className="block sm:inline">ENTITLEMENT</span>

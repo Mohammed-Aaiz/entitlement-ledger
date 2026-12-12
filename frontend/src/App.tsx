@@ -344,13 +344,13 @@ function AppShell() {
   if (!user) return null;
 
   return (
-    <div className="workspace-backdrop relative min-h-screen w-full font-sans text-stone-800 selection:bg-purple-200">
+    <div className={`workspace-backdrop relative min-h-screen w-full font-sans text-stone-800 selection:bg-purple-200 ${isHome ? 'landing-shell' : 'ledger-shell'}`}>
       <div className="relative z-10 flex min-h-screen flex-col">
         {/* ── Navigation Drawer ── */}
         <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
         {/* ── Top Bar ── */}
-        <header className="pointer-events-none sticky top-2 z-30 mt-2 mb-4 px-3 sm:px-6 lg:top-4 lg:px-8">
+        <header className="ledger-topbar pointer-events-none sticky top-2 z-30 mt-2 mb-4 px-3 sm:px-6 lg:top-4 lg:px-8">
           <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
             
             {/* Left: Search & AI Status */}
@@ -364,7 +364,7 @@ function AppShell() {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(!drawerOpen)}
-                className="group flex items-center gap-2 rounded-full border border-white/40 bg-white/95 px-3 py-2 shadow-sm transition-shadow hover:shadow-md sm:gap-3 sm:px-4"
+                className="group flex items-center gap-2 rounded-xl border border-indigo-100 bg-white px-3 py-2 shadow-sm transition-shadow hover:shadow-md sm:gap-3 sm:px-4"
                 aria-label="Toggle navigation"
                 aria-expanded={drawerOpen}
               >
@@ -406,8 +406,26 @@ function AppShell() {
         </header>
 
         {/* ── Main content ── */}
-        <main className={`flex-1 ${isHome ? '' : 'px-4 pb-12 lg:px-8 pt-4'}`}>
-          <div className={isHome ? 'h-full w-full' : 'mx-auto max-w-[1280px]'}>
+        <div className={isHome ? 'flex-1' : 'ledger-frame'}>
+          {!isHome && (
+            <aside className="ledger-sidebar" aria-label="Workspace navigation">
+              <Link to="/" className="ledger-sidebar-brand"><GoShieldLock /> <span>EntitlementLedger</span></Link>
+              <nav>
+                {NAV_SECTIONS.map(section => (
+                  <section key={section.title}>
+                    <h2>{section.title}</h2>
+                    {section.items.map(item => {
+                      const Icon = item.icon;
+                      const current = item.href === '/' ? location.pathname === '/' : location.pathname === item.href;
+                      return <Link key={item.href} to={item.href} aria-current={current ? 'page' : undefined}><Icon />{item.label}</Link>;
+                    })}
+                  </section>
+                ))}
+              </nav>
+            </aside>
+          )}
+          <main className={isHome ? 'h-full w-full' : 'ledger-main'}>
+          <div className={isHome ? 'h-full w-full' : 'ledger-content'}>
             <Routes location={location}>
               <Route path="/" element={<Home />} />
               <Route path="/analyze" element={<AnalyzeDecision />} />
@@ -423,7 +441,8 @@ function AppShell() {
               <Route path="/finance-support-center" element={<FinanceSupportCenter />} />
             </Routes>
           </div>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   );

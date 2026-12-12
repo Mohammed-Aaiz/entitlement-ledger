@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Decision, DashboardStats } from '../api/types';
-import { formatINR, formatDate } from '../lib/format';
+import { formatDecisionAmount, formatDate } from '../lib/format';
 import { SkeletonCard } from '../App';
 
 /* ─── Integrity badge ─── */
@@ -122,20 +122,20 @@ export default function Decisions() {
                       <IntegrityBadge valid={!isTampered} />
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="amount text-lg text-stone-800">{formatINR(d.gross_amount)}</span>
+                      <span className="amount text-lg text-stone-800">{formatDecisionAmount(d.gross_amount, d.model_output)}</span>
                       <span className="text-stone-500">→</span>
-                      <span className="amount text-lg text-emerald-600">{formatINR(d.final_amount)}</span>
+                      <span className="amount text-lg text-emerald-600">{formatDecisionAmount(d.final_amount, d.model_output)}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-stone-600">
                       <span className="font-mono">{d.entity_id}</span>
-                      <span className="text-red-600">−{formatINR(adj)}</span>
+                      <span className="text-red-600">−{formatDecisionAmount(adj, d.model_output)}</span>
                       <span>{formatDate(d.approved_at)}</span>
                     </div>
                     {d.line_items.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {d.line_items.map((li, i) => (
                           <span key={i} className="rounded border border-[var(--border)] bg-white/50 px-1.5 py-0.5 text-[10px] text-stone-600">
-                            {li.label} <span className="amount">{formatINR(li.amount)}</span>
+                            {li.label} <span className="amount">{formatDecisionAmount(li.amount, d.model_output)}</span>
                           </span>
                         ))}
                       </div>
