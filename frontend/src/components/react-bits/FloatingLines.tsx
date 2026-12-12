@@ -140,8 +140,9 @@ void main() {
         float push = uBendStrength * near;
         y += across * (uBendStrength < 0.0 ? min(-push, 2.5) : -min(push, 0.9));
       }
-      float m = level - y;
-      float d = abs(m) / max(length(vec2(dFdx(m), dFdy(m))), 1e-5);
+      float slope = (cx * line.x - sx * line.y) * line.z;
+      float pixelStep = (2.0 / uResolution.y) * length(vec2(1.0, slope));
+      float d = abs(level - y) / pixelStep;
       if (d >= cut) continue;
       float gap = d;
       float size = width;
